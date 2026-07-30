@@ -37,6 +37,14 @@ type DBMatch struct {
 	Season    int `json:"season"`
 }
 
+type DBMatchJoin struct {
+	ID        int      `json:"id"`
+	PlayerOne DBPlayer `json:"player_one"`
+	PlayerTwo DBPlayer `json:"player_two"`
+	Winner    DBPlayer `json:"winner"`
+	Season    DBSeason `json:"season"`
+}
+
 func NewStore(dbPath string) (*Store, error) {
 	dsn := fmt.Sprintf("%s?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)", dbPath)
 	db, err := sql.Open("sqlite", dsn)
@@ -460,30 +468,53 @@ func (s *Store) CreateMatch(ctx context.Context, seasonID, playerOneID, playerTw
 	return nil
 }
 
-func (s *Store) GetAllMatches(ctx context.Context, limit, offset int) ([]DBMatch, error) {
-	if limit == -1 {
-		limit = 25
-	}
-	if offset == -1 {
-		offset = 0
+func (s *Store) CountMatches(ctx context.Context) (int, error) {
+	var count int
+
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM match").Scan(&count); err != nil {
+		return 0, err
 	}
 
-	var matches []DBMatch
+	return count, nil
+}
 
-	query := "SELECT id, player_one, player_two, winner, season FROM match ORDER BY id LIMIT ? OFFSET ?"
+func (s *Store) GetMatchesJoined(ctx context.Context, limit, offset int) ([]DBMatchJoin, error) {
+	query := `
+	SELECT
+		m.id,
+		p1.id, p1.name,
+		p2.id, p2.name,
+		COALESCE(w.id, 0), COALESCE(w.name, ''),
+		s.id, CAST(s.number AS TEXT)
+	FROM match m
+	JOIN player p1 ON m.player_one_id = p1.id
+	JOIN player p2 ON m.player_two_id = p2.id
+	LEFT JOIN player w ON m.winner_id = w.id
+	JOIN season s ON m.season_id = s.id
+	ORDER BY m.id DESC
+	LIMIT ? OFFSET ?
+	`
 
 	rows, err := s.db.QueryContext(ctx, query, limit, offset)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("query matches: %w", err)
 	}
 	defer rows.Close()
 
+	var matches []DBMatchJoin
 	for rows.Next() {
-		var match DBMatch
-		if err := rows.Scan(&match.ID, &match.PlayerOne, &match.PlayerTwo, &match.Winner, &match.Season); err != nil {
-			return nil, err
+		var m DBMatchJoin
+		err := rows.Scan(
+			&m.ID, // Add ID field to DBMatchJoin if needed
+			&m.PlayerOne.ID, &m.PlayerOne.Name,
+			&m.PlayerTwo.ID, &m.PlayerTwo.Name,
+			&m.Winner.ID, &m.Winner.Name,
+			&m.Season.ID, &m.Season.Number,
+		)
+		if err != nil {
+			return nil, fmt.Errorf("scan match row: %w", err)
 		}
-		matches = append(matches, match)
+		matches = append(matches, m)
 	}
 
 	if err := rows.Err(); err != nil {

@@ -42,6 +42,7 @@ func main() {
 
 	e.GET("/api/v1/players", handler.GetAllPlayers)
 	e.GET("/api/v1/squares", handler.GetAllSquares)
+	e.GET("/api/v1/matches", handler.GetAllMatches)
 	e.GET("/match/create", handler.CreateMatchWebGet)
 	e.POST("/match/create", handler.CreateMatchWebPost)
 

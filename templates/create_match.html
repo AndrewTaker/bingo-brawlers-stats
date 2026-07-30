@@ -58,14 +58,16 @@
         <button type="submit">Create Match</button>
     </form>
 
-    <div>
-        <ul>
-            {{ range .Matches }}
-                <li>{{ .PlayerOne }} VS {{ .PlayerTwo }} [S{{ .Season }}]</li>
-            {{ end }}
-        </ul>
+    {{ if .Matches }}
+        <div>
+            <ul>
+                {{ range .Matches }}
+                    <li>{{ .PlayerOne.Name }} VS {{ .PlayerTwo.Name }} [S{{ .Season.Number }}] Winner: {{ .Winner.Name }}</li>
+                {{ end }}
+            </ul>
 
-    </div>
+        </div>
+    {{ end }}
 
 </body>
 </html>
