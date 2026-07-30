@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Match</title>
+</head>
+<body>
+    {{ if .Error }}
+        <div>{{ .Error }}</div>
+    {{ end }}
+
+    <h2>Create New Match</h2>
+
+    <form action="/match/create" method="POST">
+        <div>
+            <label for="season_id">Season:</label><br>
+            <select name="season_id">
+                <option value="">--Please choose an option--</option>
+                {{ range .Seasons }}
+                    <option value="{{ .ID }}">{{ .Number }}</option>
+                {{ end }}
+            </select>
+        </div>
+        <br>
+
+        <div> <label for="player_one_id">Player 1:</label><br>
+            <select name="player_one_id">
+                <option value="">--Please choose an option--</option>
+                {{ range .Players }}
+                    <option value="{{ .ID }}">{{ .Name }}</option>
+                {{ end }}
+            </select>
+        </div>
+        <br>
+
+        <div> <label for="player_two_id">Player 2:</label><br>
+            <select name="player_two_id">
+                <option value="">--Please choose an option--</option>
+                {{ range .Players }}
+                    <option value="{{ .ID }}">{{ .Name }}</option>
+                {{ end }}
+            </select>
+        </div>
+        <br>
+
+
+        <div> <label for="winner_id">Winner:</label><br>
+            <select name="winner_id">
+                <option value="">--Please choose an option--</option>
+                {{ range .Players }}
+                    <option value="{{ .ID }}">{{ .Name }}</option>
+                {{ end }}
+            </select>
+        </div>
+        <br>
+
+        <button type="submit">Create Match</button>
+    </form>
+
+    <div>
+        <ul>
+            {{ range .Matches }}
+                <li>{{ .PlayerOne }} VS {{ .PlayerTwo }} [S{{ .Season }}]</li>
+            {{ end }}
+        </ul>
+
+    </div>
+
+</body>
+</html>
