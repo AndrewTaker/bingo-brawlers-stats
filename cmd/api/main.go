@@ -1,6 +1,9 @@
 package main
 
 import (
+	api "bb/internal/handler"
+	"bb/internal/service"
+	"bb/internal/store"
 	"html/template"
 	"io"
 	"log"
@@ -25,13 +28,14 @@ func (t *TemplateRenderer) Render(c *echo.Context, w io.Writer, name string, dat
 func main() {
 	_ = os.Remove("./bb.sqlite3")
 
-	store, err := NewStore("./bb.sqlite3")
+	store, err := store.NewStore("./bb.sqlite3")
 	if err != nil {
 		log.Fatal(err)
 	}
 	defer store.Close()
 
-	handler := NewHandler(store)
+	service := service.NewService(store)
+	handler := api.NewHandler(service)
 
 	e := echo.New()
 	e.Use(middleware.RequestLogger())
@@ -40,11 +44,12 @@ func main() {
 		templates: template.Must(template.ParseGlob("templates/*.html")),
 	}
 
-	e.GET("/api/v1/players", handler.GetAllPlayers)
-	e.GET("/api/v1/squares", handler.GetAllSquares)
-	e.GET("/api/v1/matches", handler.GetAllMatches)
-	e.GET("/match/create", handler.CreateMatchWebGet)
-	e.POST("/match/create", handler.CreateMatchWebPost)
+	e.POST("/api/v1/match", handler.CreateMatch)
+	// e.GET("/api/v1/players", handler.GetAllPlayers)
+	// e.GET("/api/v1/squares", handler.GetAllSquares)
+	// e.GET("/api/v1/matches", handler.GetAllMatches)
+	// e.GET("/match/create", handler.CreateMatchWebGet)
+	// e.POST("/match/create", handler.CreateMatchWebPost)
 
 	if err := e.Start(":1323"); err != nil {
 		e.Logger.Error("failed to start server", "error", err)
