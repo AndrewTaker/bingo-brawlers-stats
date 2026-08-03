@@ -44,7 +44,8 @@ func main() {
 		templates: template.Must(template.ParseGlob("templates/*.html")),
 	}
 
-	e.POST("/api/v1/match", handler.CreateMatch)
+	e.POST("api/v1/players", handler.CreatePlayer)
+	// e.POST("/api/v1/match", handler.CreateMatch)
 	// e.GET("/api/v1/players", handler.GetAllPlayers)
 	// e.GET("/api/v1/squares", handler.GetAllSquares)
 	// e.GET("/api/v1/matches", handler.GetAllMatches)

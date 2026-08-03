@@ -11,7 +11,7 @@ type Service struct {
 }
 
 func NewService(s *store.Store) *Service {
-	return &Service{&store.Store{}}
+	return &Service{s}
 }
 
 func TimeToSeconds(s string) (int, error) {

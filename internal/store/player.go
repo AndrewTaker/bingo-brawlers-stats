@@ -38,12 +38,13 @@ func (s *Store) GetAllPlayers(ctx context.Context) ([]Player, error) {
 	return players, nil
 }
 
-func (s *Store) CreatePlayer(ctx context.Context, p Player) error {
-	query := "INSERT INTO player (name, twitch_url, country) VALUES (?, ?, ?)"
+func (s *Store) CreatePlayer(ctx context.Context, p Player) (int64, error) {
+	query := "INSERT INTO player (name, twitch_url, country) VALUES (?, ?, ?) RETURNING id"
 
-	if _, err := s.db.ExecContext(ctx, query, p.Name, p.TwitchUrl, p.Country); err != nil {
-		return fmt.Errorf("store.CreatePlayer err: %w", err)
+	var id int64
+	if err := s.db.QueryRowContext(ctx, query, p.Name, p.TwitchUrl, p.Country).Scan(&id); err != nil {
+		return 0, fmt.Errorf("store.CreatePlayer err: %w", err)
 	}
 
-	return nil
+	return id, nil
 }

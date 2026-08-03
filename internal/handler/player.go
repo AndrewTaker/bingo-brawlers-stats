@@ -1,6 +1,9 @@
 package handler
 
 import (
+	"bb/internal/service"
+	"net/http"
+
 	"github.com/labstack/echo/v5"
 )
 
@@ -11,7 +14,22 @@ type CreatePlayerRequest struct {
 }
 
 func (h *Handler) CreatePlayer(c *echo.Context) error {
+	var req CreatePlayerRequest
 
+	if err := c.Bind(&req); err != nil {
+		return ErrResponse(c, http.StatusBadRequest, err.Error())
+	}
+
+	id, err := h.s.CreatePlayer(c.Request().Context(), service.CreatePlayerParams{
+		Name:      req.Name,
+		TwitchUrl: req.TwitchUrl,
+		Country:   req.Country,
+	})
+	if err != nil {
+		return ErrResponse(c, http.StatusBadRequest, err.Error())
+	}
+
+	return c.JSON(http.StatusCreated, map[string]any{"id": id})
 }
 
 // func (h *Handler) GetAllPlayers(c *echo.Context) error {
