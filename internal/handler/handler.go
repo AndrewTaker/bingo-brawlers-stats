@@ -22,3 +22,12 @@ func ErrResponse(c *echo.Context, code int, message string) error {
 	c.Response().Header().Add("Content-type", "application/json")
 	return c.JSON(code, ErrorMessage{Error: message})
 }
+
+// dereference to default type value
+func Deref[T any](ptr *T) T {
+	if ptr == nil {
+		var zero T
+		return zero
+	}
+	return *ptr
+}

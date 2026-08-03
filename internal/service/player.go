@@ -14,6 +14,13 @@ type CreatePlayerParams struct {
 	Country   *string
 }
 
+type UpdatePlayerParams struct {
+	ID        int64
+	Name      *string
+	TwitchUrl *string
+	Country   *string
+}
+
 func (s *Service) CreatePlayer(ctx context.Context, p CreatePlayerParams) (int64, error) {
 	name := strings.TrimSpace(p.Name)
 	if name == "" {
@@ -38,4 +45,42 @@ func (s *Service) CreatePlayer(ctx context.Context, p CreatePlayerParams) (int64
 	}
 
 	return id, nil
+}
+
+func (s *Service) GetPlayer(ctx context.Context, id int64) (*store.Player, error) {
+	return s.store.GetPlayer(ctx, id)
+}
+
+func (s *Service) GetAllPlayers(ctx context.Context) ([]store.Player, error) {
+	return s.store.GetAllPlayers(ctx)
+}
+
+func (s *Service) UpdatePlayer(ctx context.Context, p UpdatePlayerParams) (*store.Player, error) {
+	if p.Name != nil {
+		name := strings.TrimSpace(*p.Name)
+		if name == "" {
+			return nil, errors.New("player name cannot be empty")
+		}
+		p.Name = &name
+	}
+
+	if p.Country != nil && *p.Country != "" {
+		c := strings.ToUpper(strings.TrimSpace(*p.Country))
+		if len(c) != 2 {
+			return nil, errors.New("country code must be ISO 3166-1 alpha-2 (2 letters)")
+		}
+		p.Country = &c
+	}
+
+	err := s.store.UpdatePlayer(ctx, store.UpdatePlayerParams{
+		ID:        p.ID,
+		Name:      p.Name,
+		TwitchUrl: p.TwitchUrl,
+		Country:   p.Country,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("service.UpdatePlayer: %w", err)
+	}
+
+	return s.store.GetPlayer(ctx, p.ID)
 }

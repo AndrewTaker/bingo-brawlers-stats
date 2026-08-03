@@ -3,17 +3,25 @@ package store
 import (
 	"context"
 	"fmt"
+	"strings"
 )
 
 type Player struct {
-	ID        int
+	ID        int64
 	Name      string
 	TwitchUrl *string
 	Country   *string
 }
 
+type UpdatePlayerParams struct {
+	ID        int64
+	Name      *string
+	TwitchUrl *string
+	Country   *string
+}
+
 func (s *Store) GetAllPlayers(ctx context.Context) ([]Player, error) {
-	var players []Player
+	players := make([]Player, 0)
 
 	query := "SELECT id, name, twitch_url, country FROM player"
 
@@ -47,4 +55,59 @@ func (s *Store) CreatePlayer(ctx context.Context, p Player) (int64, error) {
 	}
 
 	return id, nil
+}
+
+func (s *Store) GetPlayer(ctx context.Context, id int64) (*Player, error) {
+	var p Player
+
+	query := "SELECT id, name, twitch_url, country FROM player WHERE id = ?"
+
+	if err := s.db.QueryRowContext(ctx, query, id).Scan(&p.ID, &p.Name, &p.TwitchUrl, &p.Country); err != nil {
+		return nil, fmt.Errorf("store.GetPlayer err: %w", err)
+	}
+
+	return &p, nil
+}
+
+func (s *Store) UpdatePlayer(ctx context.Context, p UpdatePlayerParams) error {
+	var setClauses []string
+	var args []any
+
+	if p.Name != nil {
+		setClauses = append(setClauses, "name = ?")
+		args = append(args, *p.Name)
+	}
+	if p.TwitchUrl != nil {
+		setClauses = append(setClauses, "twitch_url = ?")
+		args = append(args, *p.TwitchUrl)
+	}
+	if p.Country != nil {
+		setClauses = append(setClauses, "country = ?")
+		args = append(args, *p.Country)
+	}
+
+	if len(setClauses) == 0 {
+		return nil
+	}
+
+	query := fmt.Sprintf(
+		"UPDATE player SET %s WHERE id = ?",
+		strings.Join(setClauses, ", "),
+	)
+	args = append(args, p.ID)
+
+	res, err := s.db.ExecContext(ctx, query, args...)
+	if err != nil {
+		return fmt.Errorf("store.UpdatePlayer err: %w", err)
+	}
+
+	rowsAffected, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("store.UpdatePlayer rows check err: %w", err)
+	}
+	if rowsAffected == 0 {
+		return fmt.Errorf("player not found")
+	}
+
+	return nil
 }

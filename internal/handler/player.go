@@ -13,6 +13,19 @@ type CreatePlayerRequest struct {
 	Country   *string `json:"country"`
 }
 
+type UpdatePlayerRequest struct {
+	Name      *string `json:"name"`
+	TwitchUrl *string `json:"twitch_url"`
+	Country   *string `json:"country"`
+}
+
+type PlayerDetailResponse struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	TwitchUrl string `json:"twitch_url"`
+	Country   string `json:"country"`
+}
+
 func (h *Handler) CreatePlayer(c *echo.Context) error {
 	var req CreatePlayerRequest
 
@@ -30,6 +43,74 @@ func (h *Handler) CreatePlayer(c *echo.Context) error {
 	}
 
 	return c.JSON(http.StatusCreated, map[string]any{"id": id})
+}
+
+func (h *Handler) GetPlayer(c *echo.Context) error {
+	id, err := echo.PathParam[int64](c, "id")
+	if err != nil {
+		return err
+	}
+
+	player, err := h.s.GetPlayer(c.Request().Context(), id)
+	if err != nil {
+		return ErrResponse(c, http.StatusBadRequest, err.Error())
+	}
+
+	return c.JSON(http.StatusOK, PlayerDetailResponse{
+		ID:        player.ID,
+		Name:      player.Name,
+		Country:   Deref(player.Country),
+		TwitchUrl: Deref(player.TwitchUrl),
+	})
+}
+
+func (h *Handler) GetAllPlayers(c *echo.Context) error {
+	var dto []PlayerDetailResponse
+
+	players, err := h.s.GetAllPlayers(c.Request().Context())
+	if err != nil {
+		return ErrResponse(c, http.StatusBadRequest, err.Error())
+	}
+
+	for _, p := range players {
+		dto = append(dto, PlayerDetailResponse{
+			ID:        p.ID,
+			Name:      p.Name,
+			Country:   Deref(p.Country),
+			TwitchUrl: Deref(p.TwitchUrl),
+		})
+	}
+
+	return c.JSON(http.StatusOK, dto)
+}
+
+func (h *Handler) UpdatePlayer(c *echo.Context) error {
+	id, err := echo.PathParam[int64](c, "id")
+	if err != nil {
+		return ErrResponse(c, http.StatusBadRequest, "invalid player id")
+	}
+
+	var req UpdatePlayerRequest
+	if err := c.Bind(&req); err != nil {
+		return ErrResponse(c, http.StatusBadRequest, err.Error())
+	}
+
+	player, err := h.s.UpdatePlayer(c.Request().Context(), service.UpdatePlayerParams{
+		ID:        id,
+		Name:      req.Name,
+		TwitchUrl: req.TwitchUrl,
+		Country:   req.Country,
+	})
+	if err != nil {
+		return ErrResponse(c, http.StatusBadRequest, err.Error())
+	}
+
+	return c.JSON(http.StatusOK, PlayerDetailResponse{
+		ID:        player.ID,
+		Name:      player.Name,
+		TwitchUrl: Deref(player.TwitchUrl),
+		Country:   Deref(player.Country),
+	})
 }
 
 // func (h *Handler) GetAllPlayers(c *echo.Context) error {
