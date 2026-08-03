@@ -1,22 +1,19 @@
 package store
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
-type dbPlayer struct {
+type Player struct {
 	ID        int
 	Name      string
-	TwitchUrl string
-	Country   string
+	TwitchUrl *string
+	Country   *string
 }
 
-type CreatePlayerRequest struct {
-	Name      string  `json:"name"`
-	TwitchUrl *string `json:"twitch_url"`
-	Country   *string `json:"country"`
-}
-
-func (s *Store) GetAllPlayers(ctx context.Context) ([]dbPlayer, error) {
-	var players []dbPlayer
+func (s *Store) GetAllPlayers(ctx context.Context) ([]Player, error) {
+	var players []Player
 
 	query := "SELECT id, name, twitch_url, country FROM player"
 
@@ -27,7 +24,7 @@ func (s *Store) GetAllPlayers(ctx context.Context) ([]dbPlayer, error) {
 	defer rows.Close()
 
 	for rows.Next() {
-		var player dbPlayer
+		var player Player
 		if err := rows.Scan(&player.ID, &player.Name, &player.TwitchUrl, &player.Country); err != nil {
 			return nil, err
 		}
@@ -41,8 +38,12 @@ func (s *Store) GetAllPlayers(ctx context.Context) ([]dbPlayer, error) {
 	return players, nil
 }
 
-func (s *Store) CreatePlayer(ctx context.Context) error {
+func (s *Store) CreatePlayer(ctx context.Context, p Player) error {
 	query := "INSERT INTO player (name, twitch_url, country) VALUES (?, ?, ?)"
 
-	if err := s.db.ExecContext(ctx, query, )
+	if _, err := s.db.ExecContext(ctx, query, p.Name, p.TwitchUrl, p.Country); err != nil {
+		return fmt.Errorf("store.CreatePlayer err: %w", err)
+	}
+
+	return nil
 }

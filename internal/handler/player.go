@@ -1,18 +1,17 @@
-package api
+package handler
 
 import (
-	"bb/cmd/service"
-	"net/http"
-
 	"github.com/labstack/echo/v5"
 )
 
-type Handler struct {
-	s *service.Service
+type CreatePlayerRequest struct {
+	Name      string  `json:"name"`
+	TwitchUrl *string `json:"twitch_url"`
+	Country   *string `json:"country"`
 }
 
-func NewHandler(service *service.Service) *Handler {
-	return &Handler{s: service}
+func (h *Handler) CreatePlayer(c *echo.Context) error {
+
 }
 
 // func (h *Handler) GetAllPlayers(c *echo.Context) error {
@@ -24,18 +23,18 @@ func NewHandler(service *service.Service) *Handler {
 // 	return c.JSON(http.StatusOK, players)
 // }
 
-func (h *Handler) CreateMatch(c *echo.Context) error {
-	var params CreateMatchRequest
-	if err := c.Bind(&params); err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
-	}
-
-	if err := h.s.CreateMatch(c.Request().Context(), params); err != nil {
-		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
-	}
-
-	return c.NoContent(200)
-}
+// func (h *Handler) CreateMatch(c *echo.Context) error {
+// 	var params CreateMatchRequest
+// 	if err := c.Bind(&params); err != nil {
+// 		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+// 	}
+//
+// 	if err := h.s.CreateMatch(c.Request().Context(), params); err != nil {
+// 		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
+// 	}
+//
+// 	return c.NoContent(200)
+// }
 
 // func (h *Handler) GetAllSquares(c *echo.Context) error {
 // 	type PaginatedResponse struct {
