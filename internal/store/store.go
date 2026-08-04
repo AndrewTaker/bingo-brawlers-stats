@@ -3,10 +3,17 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
 	_ "modernc.org/sqlite"
+)
+
+var (
+	ErrNotFound            = errors.New("not found")
+	ErrInternalServerError = errors.New("internal server error")
+	ErrInvalidFormat       = errors.New("invalid request body format")
 )
 
 type Store struct {

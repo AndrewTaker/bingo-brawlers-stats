@@ -84,3 +84,7 @@ func (s *Service) UpdatePlayer(ctx context.Context, p UpdatePlayerParams) (*stor
 
 	return s.store.GetPlayer(ctx, p.ID)
 }
+
+func (s *Service) DeletePlayer(ctx context.Context, id int64) error {
+	return s.store.DeletePlayer(ctx, id)
+}

@@ -46,6 +46,7 @@ func main() {
 
 	e.GET("/api/v1/players/:id", handler.GetPlayer)
 	e.PATCH("/api/v1/players/:id", handler.UpdatePlayer)
+	e.DELETE("/api/v1/players/:id", handler.DeletePlayer)
 	e.POST("/api/v1/players", handler.CreatePlayer)
 
 	e.GET("/api/v1/players", handler.GetAllPlayers)

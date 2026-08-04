@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 )
@@ -62,7 +64,11 @@ func (s *Store) GetPlayer(ctx context.Context, id int64) (*Player, error) {
 
 	query := "SELECT id, name, twitch_url, country FROM player WHERE id = ?"
 
-	if err := s.db.QueryRowContext(ctx, query, id).Scan(&p.ID, &p.Name, &p.TwitchUrl, &p.Country); err != nil {
+	err := s.db.QueryRowContext(ctx, query, id).Scan(&p.ID, &p.Name, &p.TwitchUrl, &p.Country)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
 		return nil, fmt.Errorf("store.GetPlayer err: %w", err)
 	}
 
@@ -106,7 +112,26 @@ func (s *Store) UpdatePlayer(ctx context.Context, p UpdatePlayerParams) error {
 		return fmt.Errorf("store.UpdatePlayer rows check err: %w", err)
 	}
 	if rowsAffected == 0 {
-		return fmt.Errorf("player not found")
+		return ErrNotFound
+	}
+
+	return nil
+}
+
+func (s *Store) DeletePlayer(ctx context.Context, id int64) error {
+	query := "DELETE FROM player WHERE id = ?"
+
+	res, err := s.db.ExecContext(ctx, query, id)
+	if err != nil {
+		return fmt.Errorf("store.DeletePlayer err: %w", err)
+	}
+
+	rows, err := res.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("store.DeletePlayer rows check: %w", err)
+	}
+	if rows == 0 {
+		return ErrNotFound
 	}
 
 	return nil

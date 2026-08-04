@@ -2,6 +2,8 @@ package handler
 
 import (
 	"bb/internal/service"
+	"bb/internal/store"
+	"errors"
 	"net/http"
 
 	"github.com/labstack/echo/v5"
@@ -48,12 +50,18 @@ func (h *Handler) CreatePlayer(c *echo.Context) error {
 func (h *Handler) GetPlayer(c *echo.Context) error {
 	id, err := echo.PathParam[int64](c, "id")
 	if err != nil {
-		return err
+		return ErrResponse(c, http.StatusBadRequest, "invalid player id")
 	}
 
 	player, err := h.s.GetPlayer(c.Request().Context(), id)
 	if err != nil {
-		return ErrResponse(c, http.StatusBadRequest, err.Error())
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			return ErrResponse(c, http.StatusNotFound, store.ErrNotFound.Error())
+		default:
+			c.Logger().Error("failed to get player", "error", err)
+			return ErrResponse(c, http.StatusInternalServerError, store.ErrInternalServerError.Error())
+		}
 	}
 
 	return c.JSON(http.StatusOK, PlayerDetailResponse{
@@ -65,13 +73,14 @@ func (h *Handler) GetPlayer(c *echo.Context) error {
 }
 
 func (h *Handler) GetAllPlayers(c *echo.Context) error {
-	var dto []PlayerDetailResponse
 
 	players, err := h.s.GetAllPlayers(c.Request().Context())
 	if err != nil {
-		return ErrResponse(c, http.StatusBadRequest, err.Error())
+		c.Logger().Error("failed to get players", "error", err)
+		return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
 	}
 
+	dto := make([]PlayerDetailResponse, 0, len(players))
 	for _, p := range players {
 		dto = append(dto, PlayerDetailResponse{
 			ID:        p.ID,
@@ -92,7 +101,7 @@ func (h *Handler) UpdatePlayer(c *echo.Context) error {
 
 	var req UpdatePlayerRequest
 	if err := c.Bind(&req); err != nil {
-		return ErrResponse(c, http.StatusBadRequest, err.Error())
+		return ErrResponse(c, http.StatusBadRequest, store.ErrInvalidFormat.Error())
 	}
 
 	player, err := h.s.UpdatePlayer(c.Request().Context(), service.UpdatePlayerParams{
@@ -102,7 +111,8 @@ func (h *Handler) UpdatePlayer(c *echo.Context) error {
 		Country:   req.Country,
 	})
 	if err != nil {
-		return ErrResponse(c, http.StatusBadRequest, err.Error())
+		c.Logger().Error("failed to update player", "error", err)
+		return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
 	}
 
 	return c.JSON(http.StatusOK, PlayerDetailResponse{
@@ -113,14 +123,19 @@ func (h *Handler) UpdatePlayer(c *echo.Context) error {
 	})
 }
 
-// func (h *Handler) GetAllPlayers(c *echo.Context) error {
-// 	players, err := h.s.GetAllPlayers(c.Request().Context())
-// 	if err != nil {
-// 		return c.JSON(http.StatusBadRequest, err)
-// 	}
-//
-// 	return c.JSON(http.StatusOK, players)
-// }
+func (h *Handler) DeletePlayer(c *echo.Context) error {
+	id, err := echo.PathParam[int64](c, "id")
+	if err != nil {
+		return ErrResponse(c, http.StatusBadRequest, "invalid player id")
+	}
+
+	if err := h.s.DeletePlayer(c.Request().Context(), id); err != nil {
+		c.Logger().Error("failed to update player", "error", err)
+		return ErrResponse(c, http.StatusBadRequest, store.ErrInternalServerError.Error())
+	}
+
+	return c.NoContent(http.StatusNoContent)
+}
 
 // func (h *Handler) CreateMatch(c *echo.Context) error {
 // 	var params CreateMatchRequest
