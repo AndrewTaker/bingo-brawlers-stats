@@ -13,7 +13,6 @@ import (
 var (
 	ErrNotFound            = errors.New("not found")
 	ErrInternalServerError = errors.New("internal server error")
-	ErrInvalidFormat       = errors.New("invalid request body format")
 )
 
 type Store struct {

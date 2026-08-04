@@ -101,7 +101,7 @@ func (h *Handler) UpdatePlayer(c *echo.Context) error {
 
 	var req UpdatePlayerRequest
 	if err := c.Bind(&req); err != nil {
-		return ErrResponse(c, http.StatusBadRequest, store.ErrInvalidFormat.Error())
+		return ErrResponse(c, http.StatusBadRequest, ErrInvalidFormat.Error())
 	}
 
 	player, err := h.s.UpdatePlayer(c.Request().Context(), service.UpdatePlayerParams{

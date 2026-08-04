@@ -2,8 +2,13 @@ package handler
 
 import (
 	"bb/internal/service"
+	"errors"
 
 	"github.com/labstack/echo/v5"
+)
+
+var (
+	ErrInvalidFormat = errors.New("invalid request body format")
 )
 
 type ErrorMessage struct {
