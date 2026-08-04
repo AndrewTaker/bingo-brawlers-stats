@@ -48,8 +48,14 @@ func main() {
 	e.PATCH("/api/v1/players/:id", handler.UpdatePlayer)
 	e.DELETE("/api/v1/players/:id", handler.DeletePlayer)
 	e.POST("/api/v1/players", handler.CreatePlayer)
-
 	e.GET("/api/v1/players", handler.GetAllPlayers)
+
+	e.GET("/api/v1/seasons/:id", handler.GetSeason)
+	e.PATCH("/api/v1/seasons/:id", handler.UpdateSeason)
+	e.DELETE("/api/v1/seasons/:id", handler.DeleteSeason)
+	e.POST("/api/v1/seasons", handler.CreateSeason)
+	e.GET("/api/v1/seasons", handler.GetAllSeasons)
+
 	// e.POST("/api/v1/match", handler.CreateMatch)
 	// e.GET("/api/v1/players", handler.GetAllPlayers)
 	// e.GET("/api/v1/squares", handler.GetAllSquares)
