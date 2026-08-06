@@ -12,12 +12,12 @@ type Season struct {
 	Number int64
 }
 
-func (s *Store) GetAllSeasons(ctx context.Context) ([]Season, error) {
+func (s *Store) GetAllSeasons(ctx context.Context, limit, offset int) ([]Season, error) {
 	seasons := make([]Season, 0)
 
-	query := "SELECT id, number FROM season"
+	query := "SELECT id, number FROM season ORDER BY id LIMIT ? OFFSET ?"
 
-	rows, err := s.db.QueryContext(ctx, query)
+	rows, err := s.db.QueryContext(ctx, query, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -36,6 +36,16 @@ func (s *Store) GetAllSeasons(ctx context.Context) ([]Season, error) {
 	}
 
 	return seasons, nil
+}
+
+func (s *Store) CountSeasons(ctx context.Context) (int, error) {
+	var count int
+
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM season").Scan(&count); err != nil {
+		return 0, err
+	}
+
+	return count, nil
 }
 
 func (s *Store) CreateSeason(ctx context.Context, number int64) (int64, error) {

@@ -22,12 +22,12 @@ type UpdatePlayerParams struct {
 	Country   *string
 }
 
-func (s *Store) GetAllPlayers(ctx context.Context) ([]Player, error) {
+func (s *Store) GetAllPlayers(ctx context.Context, limit, offset int) ([]Player, error) {
 	players := make([]Player, 0)
 
-	query := "SELECT id, name, twitch_url, country FROM player"
+	query := "SELECT id, name, twitch_url, country FROM player ORDER BY id LIMIT ? OFFSET ?"
 
-	rows, err := s.db.QueryContext(ctx, query)
+	rows, err := s.db.QueryContext(ctx, query, limit, offset)
 	if err != nil {
 		return nil, err
 	}
@@ -46,6 +46,16 @@ func (s *Store) GetAllPlayers(ctx context.Context) ([]Player, error) {
 	}
 
 	return players, nil
+}
+
+func (s *Store) CountPlayers(ctx context.Context) (int, error) {
+	var count int
+
+	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM player").Scan(&count); err != nil {
+		return 0, err
+	}
+
+	return count, nil
 }
 
 func (s *Store) CreatePlayer(ctx context.Context, p Player) (int64, error) {

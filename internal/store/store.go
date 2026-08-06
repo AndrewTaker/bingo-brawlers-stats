@@ -20,7 +20,7 @@ type Store struct {
 }
 
 func NewStore(dbPath string) (*Store, error) {
-	dsn := fmt.Sprintf("%s?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)", dbPath)
+	dsn := fmt.Sprintf("%s?_pragma=foreign_keys(1)&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)", dbPath)
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open db: %w", err)
@@ -97,6 +97,14 @@ func (s *Store) initSchema(ctx context.Context) error {
 		FOREIGN KEY (square_id) REFERENCES square(id) ON DELETE CASCADE,
 
 		UNIQUE (match_id, player_id, square_id)
+	);
+
+	CREATE TABLE IF NOT EXISTS app_user (
+		id INTEGER PRIMARY KEY AUTOINCREMENT,
+		username TEXT UNIQUE NOT NULL,
+		password_hash TEXT NOT NULL,
+		is_superuser INTEGER NOT NULL DEFAULT 0,
+		created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 	);
 	`
 
