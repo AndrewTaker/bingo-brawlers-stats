@@ -51,8 +51,18 @@ func (s *Service) GetPlayer(ctx context.Context, id int64) (*store.Player, error
 	return s.store.GetPlayer(ctx, id)
 }
 
-func (s *Service) GetAllPlayers(ctx context.Context) ([]store.Player, error) {
-	return s.store.GetAllPlayers(ctx)
+func (s *Service) GetAllPlayers(ctx context.Context, limit, offset int) ([]store.Player, int, error) {
+	players, err := s.store.GetAllPlayers(ctx, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("service.GetAllPlayers: %w", err)
+	}
+
+	count, err := s.store.CountPlayers(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("service.CountPlayers: %w", err)
+	}
+
+	return players, count, nil
 }
 
 func (s *Service) UpdatePlayer(ctx context.Context, p UpdatePlayerParams) (*store.Player, error) {

@@ -73,8 +73,10 @@ func (h *Handler) GetPlayer(c *echo.Context) error {
 }
 
 func (h *Handler) GetAllPlayers(c *echo.Context) error {
+	page, limit := parsePagination(c)
+	offset := (page - 1) * limit
 
-	players, err := h.s.GetAllPlayers(c.Request().Context())
+	players, total, err := h.s.GetAllPlayers(c.Request().Context(), limit, offset)
 	if err != nil {
 		c.Logger().Error("failed to get players", "error", err)
 		return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
@@ -90,7 +92,13 @@ func (h *Handler) GetAllPlayers(c *echo.Context) error {
 		})
 	}
 
-	return c.JSON(http.StatusOK, dto)
+	return c.JSON(http.StatusOK, PageResponse[PlayerDetailResponse]{
+		Data:       dto,
+		Page:       page,
+		Limit:      limit,
+		TotalRows:  total,
+		TotalPages: totalPages(total, limit),
+	})
 }
 
 func (h *Handler) UpdatePlayer(c *echo.Context) error {
@@ -111,8 +119,13 @@ func (h *Handler) UpdatePlayer(c *echo.Context) error {
 		Country:   req.Country,
 	})
 	if err != nil {
-		c.Logger().Error("failed to update player", "error", err)
-		return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			return ErrResponse(c, http.StatusNotFound, store.ErrNotFound.Error())
+		default:
+			c.Logger().Error("failed to update player", "error", err)
+			return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
+		}
 	}
 
 	return c.JSON(http.StatusOK, PlayerDetailResponse{
@@ -130,106 +143,14 @@ func (h *Handler) DeletePlayer(c *echo.Context) error {
 	}
 
 	if err := h.s.DeletePlayer(c.Request().Context(), id); err != nil {
-		c.Logger().Error("failed to update player", "error", err)
-		return ErrResponse(c, http.StatusBadRequest, store.ErrInternalServerError.Error())
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			return ErrResponse(c, http.StatusNotFound, store.ErrNotFound.Error())
+		default:
+			c.Logger().Error("failed to delete player", "error", err)
+			return ErrResponse(c, http.StatusInternalServerError, store.ErrInternalServerError.Error())
+		}
 	}
 
 	return c.NoContent(http.StatusNoContent)
 }
-
-// func (h *Handler) CreateMatch(c *echo.Context) error {
-// 	var params CreateMatchRequest
-// 	if err := c.Bind(&params); err != nil {
-// 		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
-// 	}
-//
-// 	if err := h.s.CreateMatch(c.Request().Context(), params); err != nil {
-// 		return c.JSON(http.StatusBadRequest, map[string]string{"error": err.Error()})
-// 	}
-//
-// 	return c.NoContent(200)
-// }
-
-// func (h *Handler) GetAllSquares(c *echo.Context) error {
-// 	type PaginatedResponse struct {
-// 		Data       []DBSquare `json:"data"`
-// 		Page       int        `json:"page"`
-// 		Limit      int        `json:"limit"`
-// 		TotalRows  int        `json:"total_rows"`
-// 		TotalPages int        `json:"total_pages"`
-// 	}
-//
-// 	page, _ := strconv.Atoi(c.QueryParam("page"))
-// 	if page < 1 {
-// 		page = 1
-// 	}
-//
-// 	limit, _ := strconv.Atoi(c.QueryParam("limit"))
-// 	if limit < 1 || limit > 100 {
-// 		limit = 10
-// 	}
-//
-// 	totalRows, err := h.s.CountSquares(c.Request().Context())
-// 	if err != nil {
-// 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Error counting square rows"})
-// 	}
-//
-// 	offset := (page - 1) * limit
-//
-// 	squares, err := h.s.GetAllSquares(c.Request().Context(), limit, offset)
-// 	if err != nil {
-// 		return c.JSON(http.StatusBadRequest, err)
-// 	}
-//
-// 	totalPages := int(math.Ceil(float64(totalRows) / float64(limit)))
-//
-// 	return c.JSON(http.StatusOK, PaginatedResponse{
-// 		Data:       squares,
-// 		Page:       page,
-// 		Limit:      limit,
-// 		TotalRows:  totalRows,
-// 		TotalPages: totalPages,
-// 	})
-// }
-
-// func (h *Handler) GetAllMatches(c *echo.Context) error {
-// 	type PaginatedResponse struct {
-// 		Data       []DBMatchJoin `json:"data"`
-// 		Page       int           `json:"page"`
-// 		Limit      int           `json:"limit"`
-// 		TotalRows  int           `json:"total_rows"`
-// 		TotalPages int           `json:"total_pages"`
-// 	}
-//
-// 	page, _ := strconv.Atoi(c.QueryParam("page"))
-// 	if page < 1 {
-// 		page = 1
-// 	}
-//
-// 	limit, _ := strconv.Atoi(c.QueryParam("limit"))
-// 	if limit < 1 || limit > 100 {
-// 		limit = 10
-// 	}
-//
-// 	totalRows, err := h.s.CountMatches(c.Request().Context())
-// 	if err != nil {
-// 		return c.JSON(http.StatusInternalServerError, map[string]string{"error": "Error counting square rows"})
-// 	}
-//
-// 	offset := (page - 1) * limit
-//
-// 	matches, err := h.s.GetMatchesJoined(c.Request().Context(), limit, offset)
-// 	if err != nil {
-// 		return c.JSON(http.StatusBadRequest, err)
-// 	}
-//
-// 	totalPages := int(math.Ceil(float64(totalRows) / float64(limit)))
-//
-// 	return c.JSON(http.StatusOK, PaginatedResponse{
-// 		Data:       matches,
-// 		Page:       page,
-// 		Limit:      limit,
-// 		TotalRows:  totalRows,
-// 		TotalPages: totalPages,
-// 	})
-// }

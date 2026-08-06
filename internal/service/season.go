@@ -23,8 +23,18 @@ func (s *Service) GetSeason(ctx context.Context, id int64) (*store.Season, error
 	return s.store.GetSeason(ctx, id)
 }
 
-func (s *Service) GetAllSeasons(ctx context.Context) ([]store.Season, error) {
-	return s.store.GetAllSeasons(ctx)
+func (s *Service) GetAllSeasons(ctx context.Context, limit, offset int) ([]store.Season, int, error) {
+	seasons, err := s.store.GetAllSeasons(ctx, limit, offset)
+	if err != nil {
+		return nil, 0, fmt.Errorf("service.GetAllSeasons: %w", err)
+	}
+
+	count, err := s.store.CountSeasons(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("service.CountSeasons: %w", err)
+	}
+
+	return seasons, count, nil
 }
 
 func (s *Service) UpdateSeason(ctx context.Context, id, number int64) (*store.Season, error) {

@@ -60,8 +60,10 @@ func (h *Handler) GetSeason(c *echo.Context) error {
 }
 
 func (h *Handler) GetAllSeasons(c *echo.Context) error {
+	page, limit := parsePagination(c)
+	offset := (page - 1) * limit
 
-	seasons, err := h.s.GetAllSeasons(c.Request().Context())
+	seasons, total, err := h.s.GetAllSeasons(c.Request().Context(), limit, offset)
 	if err != nil {
 		c.Logger().Error("failed to get seasons", "error", err)
 		return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
@@ -75,7 +77,13 @@ func (h *Handler) GetAllSeasons(c *echo.Context) error {
 		})
 	}
 
-	return c.JSON(http.StatusOK, dto)
+	return c.JSON(http.StatusOK, PageResponse[SeasonDetailResponse]{
+		Data:       dto,
+		Page:       page,
+		Limit:      limit,
+		TotalRows:  total,
+		TotalPages: totalPages(total, limit),
+	})
 }
 
 func (h *Handler) UpdateSeason(c *echo.Context) error {
@@ -95,8 +103,13 @@ func (h *Handler) UpdateSeason(c *echo.Context) error {
 
 	season, err := h.s.UpdateSeason(c.Request().Context(), id, *req.Number)
 	if err != nil {
-		c.Logger().Error("failed to update season", "error", err)
-		return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			return ErrResponse(c, http.StatusNotFound, store.ErrNotFound.Error())
+		default:
+			c.Logger().Error("failed to update season", "error", err)
+			return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
+		}
 	}
 
 	return c.JSON(http.StatusOK, SeasonDetailResponse{
@@ -112,8 +125,13 @@ func (h *Handler) DeleteSeason(c *echo.Context) error {
 	}
 
 	if err := h.s.DeleteSeason(c.Request().Context(), id); err != nil {
-		c.Logger().Error("failed to update season", "error", err)
-		return ErrResponse(c, http.StatusBadRequest, store.ErrInternalServerError.Error())
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			return ErrResponse(c, http.StatusNotFound, store.ErrNotFound.Error())
+		default:
+			c.Logger().Error("failed to delete season", "error", err)
+			return ErrResponse(c, http.StatusInternalServerError, store.ErrInternalServerError.Error())
+		}
 	}
 
 	return c.NoContent(http.StatusNoContent)
