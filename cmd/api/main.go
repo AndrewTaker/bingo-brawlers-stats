@@ -4,26 +4,12 @@ import (
 	api "bb/internal/handler"
 	"bb/internal/service"
 	"bb/internal/store"
-	"html/template"
-	"io"
 	"log"
 	"os"
 
 	"github.com/labstack/echo/v5"
 	"github.com/labstack/echo/v5/middleware"
 )
-
-type TemplateRenderer struct {
-	templates *template.Template
-}
-
-func (t *TemplateRenderer) Render(c *echo.Context, w io.Writer, name string, data any) error {
-	if viewContext, isMap := data.(map[string]any); isMap {
-		viewContext["reverse"] = c.RouteInfo().Reverse
-	}
-
-	return t.templates.ExecuteTemplate(w, name, data)
-}
 
 func main() {
 	_ = os.Remove("./bb.sqlite3")
@@ -40,9 +26,6 @@ func main() {
 	e := echo.New()
 	e.Use(middleware.RequestLogger())
 	e.Use(middleware.Recover())
-	e.Renderer = &TemplateRenderer{
-		templates: template.Must(template.ParseGlob("templates/*.html")),
-	}
 
 	e.GET("/api/v1/players/:id", handler.GetPlayer)
 	e.PATCH("/api/v1/players/:id", handler.UpdatePlayer)
