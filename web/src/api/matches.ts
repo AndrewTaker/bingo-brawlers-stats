@@ -1,4 +1,4 @@
-import { list, request } from './client';
+import { list, listAll, request } from './client';
 import type { Match, Page } from './types';
 
 export interface CreateMatchPayload {
@@ -26,6 +26,9 @@ const BASE_URL = '/api/v1/matches';
 export const matchesApi = {
 	getAll: (page = 1, limit = 20): Promise<Page<Match>> =>
 		list<Match>(BASE_URL, { page, limit }),
+
+	listAll: (limit = 100): Promise<Match[]> =>
+		listAll<Match>(BASE_URL, {}, limit),
 
 	getById: (id: number) =>
 		request<Match>(`${BASE_URL}/${id}`),

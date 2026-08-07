@@ -6,6 +6,7 @@ import SquareForm from '../components/SquareForm.vue';
 import Pagination from '../components/Pagination.vue';
 import FlashMessage from '../components/FlashMessage.vue';
 import { useFlash } from '../composables/useFlash';
+import { useTableSearch } from '../composables/useTableSearch';
 import { isAuthed } from '../auth';
 
 const squares = ref<Square[]>([]);
@@ -14,6 +15,13 @@ const totalPages = ref(1);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const { flash, flashMessage } = useFlash();
+
+const { query, results, loading: searchLoading, error: searchError, total, searching, tableItems, tableLoading } = useTableSearch<Square>(
+	squares,
+	loading,
+	() => squaresApi.listAll(),
+	(sq, q) => `${sq.name} ${sq.game_type}`.toLowerCase().includes(q),
+);
 
 const showForm = ref(false);
 const editing = ref<Square | null>(null);
@@ -93,13 +101,20 @@ onMounted(load);
 			@cancel="closeForm"
 		/>
 
-		<p v-if="loading && !squares.length">Loading squares...</p>
-		<p v-else-if="error && !squares.length" style="color: red;">{{ error }}</p>
-		<p v-else-if="!loading && !error && !squares.length">No squares found.</p>
+		<input v-model="query" type="search" placeholder="Search squares..." style="margin: 0.75rem 0; padding: 0.25rem 0.5rem;" />
 
-		<p v-if="loading && squares.length" style="color: #6b7280; margin: 0.5rem 0;">Loading...</p>
+		<p v-if="searching && searchLoading && !tableItems.length">Searching squares...</p>
+		<p v-else-if="searching && searchError && !tableItems.length" style="color: red;">{{ searchError }}</p>
+		<p v-else-if="searching && !searchLoading && !searchError && !tableItems.length">No squares match "{{ query.trim() }}".</p>
+		<p v-else-if="!searching && loading && !squares.length">Loading squares...</p>
+		<p v-else-if="!searching && error && !squares.length" style="color: red;">{{ error }}</p>
+		<p v-else-if="!searching && !loading && !error && !squares.length">No squares found.</p>
 
-		<table v-if="squares.length" :class="{ 'is-loading': loading }" style="border-collapse: collapse; margin: 0.75rem 0;">
+		<p v-if="searching && results.length" style="color: #6b7280; margin: 0.5rem 0;">{{ results.length }} of {{ total }} results</p>
+		<p v-else-if="!searching && loading && squares.length" style="color: #6b7280; margin: 0.5rem 0;">Loading...</p>
+		<p v-if="searching && searchLoading && results.length" style="color: #6b7280; margin: 0.5rem 0;">Searching...</p>
+
+		<table v-if="tableItems.length" :class="{ 'is-loading': tableLoading }" style="border-collapse: collapse; margin: 0.75rem 0;">
 			<thead>
 				<tr>
 					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">ID</th>
@@ -109,7 +124,7 @@ onMounted(load);
 				</tr>
 			</thead>
 			<tbody>
-				<tr v-for="square in squares" :key="square.id">
+				<tr v-for="square in tableItems" :key="square.id">
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ square.id }}</td>
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ square.name }}</td>
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ square.game_type === 'dlc' ? 'DLC' : 'Base Game' }}</td>
@@ -121,7 +136,7 @@ onMounted(load);
 			</tbody>
 		</table>
 
-		<Pagination :page="page" :total-pages="totalPages" :disabled="loading" @change="onPageChange" />
+		<Pagination v-if="!searching" :page="page" :total-pages="totalPages" :disabled="loading" @change="onPageChange" />
 	</div>
 </template>
 

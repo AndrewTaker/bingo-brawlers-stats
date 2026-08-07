@@ -1,4 +1,4 @@
-import { list, request } from './client';
+import { list, listAll, request } from './client';
 import type { Page, Player } from './types';
 
 export interface CreatePlayerPayload {
@@ -18,6 +18,9 @@ const BASE_URL = '/api/v1/players';
 export const playersApi = {
 	getAll: (page = 1, limit = 20): Promise<Page<Player>> =>
 		list<Player>(BASE_URL, { page, limit }),
+
+	listAll: (limit = 100): Promise<Player[]> =>
+		listAll<Player>(BASE_URL, {}, limit),
 
 	getById: (id: number) =>
 		request<Player>(`${BASE_URL}/${id}`),

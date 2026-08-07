@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { matchesApi, type CreateMatchPayload } from '../api/matches';
 import { playersApi } from '../api/players';
 import { seasonsApi } from '../api/seasons';
 import type { Match, Player, Season } from '../api/types';
 import Field from './Field.vue';
-import { formatClock, parseClock } from './stats/palette';
+import SearchSelect from './SearchSelect.vue';
+import { formatClock, parseClockStrict } from './stats/palette';
 
 const props = defineProps<{ initial?: Match | null }>();
 
@@ -18,8 +19,8 @@ const seasons = ref<Season[]>([]);
 const players = ref<Player[]>([]);
 
 const seasonId = ref<number>(0);
-const playerOneId = ref<number>(0);
-const playerTwoId = ref<number>(0);
+const playerOneId = ref<number | null>(0);
+const playerTwoId = ref<number | null>(0);
 const winnerId = ref<number>(0);
 const winCondition = ref<'line' | 'majority'>('line');
 const durationInput = ref('');
@@ -55,12 +56,12 @@ watch(
 
 async function loadOptions() {
 	try {
-		const [seasonsRes, playersRes] = await Promise.all([
+		const [seasonsRes, allPlayers] = await Promise.all([
 			seasonsApi.getAll(1, 100),
-			playersApi.getAll(1, 100),
+			playersApi.listAll(),
 		]);
 		seasons.value = seasonsRes.data;
-		players.value = playersRes.data;
+		players.value = allPlayers;
 	} catch (err: any) {
 		error.value = err.message || 'Failed to load options';
 	}
@@ -68,12 +69,39 @@ async function loadOptions() {
 
 onMounted(loadOptions);
 
+const playerOptions = computed(() =>
+	players.value.map((p) => ({ id: p.id, label: p.name })),
+);
+const playerOneOptions = computed(() =>
+	playerOptions.value.filter((o) => o.id !== playerTwoId.value),
+);
+const playerTwoOptions = computed(() =>
+	playerOptions.value.filter((o) => o.id !== playerOneId.value),
+);
+
 async function submit() {
 	error.value = null;
 
-	const duration = durationInput.value.trim() ? parseClock(durationInput.value) : 0;
+	if (!seasonId.value) {
+		error.value = 'Select a season';
+		return;
+	}
+	if (!playerOneId.value) {
+		error.value = 'Select player one';
+		return;
+	}
+	if (!playerTwoId.value) {
+		error.value = 'Select player two';
+		return;
+	}
+	if (playerOneId.value === playerTwoId.value) {
+		error.value = 'Player one and player two must be different';
+		return;
+	}
+
+	const duration = durationInput.value.trim() ? parseClockStrict(durationInput.value) : 0;
 	if (duration === null) {
-		error.value = 'Duration must be a valid time like 01:02:54';
+		error.value = 'Duration must be HH:MM:SS (e.g. 01:02:54)';
 		return;
 	}
 
@@ -113,16 +141,10 @@ async function submit() {
 			</select>
 		</Field>
 		<Field label="Player One" required>
-			<select v-model.number="playerOneId" :disabled="loading" required>
-				<option :value="0" disabled>Select player...</option>
-				<option v-for="p in players" :key="p.id" :value="p.id" :disabled="p.id === playerTwoId">{{ p.name }}</option>
-			</select>
+			<SearchSelect v-model="playerOneId" :options="playerOneOptions" placeholder="Search player..." :disabled="loading" />
 		</Field>
 		<Field label="Player Two" required>
-			<select v-model.number="playerTwoId" :disabled="loading" required>
-				<option :value="0" disabled>Select player...</option>
-				<option v-for="p in players" :key="p.id" :value="p.id" :disabled="p.id === playerOneId">{{ p.name }}</option>
-			</select>
+			<SearchSelect v-model="playerTwoId" :options="playerTwoOptions" placeholder="Search player..." :disabled="loading" />
 		</Field>
 		<Field label="Winner">
 			<select v-model.number="winnerId" :disabled="loading">
@@ -138,7 +160,7 @@ async function submit() {
 			</select>
 		</Field>
 		<Field label="Duration (HH:MM:SS)">
-			<input v-model="durationInput" type="text" placeholder="01:02:54" :disabled="loading" />
+			<input v-model="durationInput" type="text" placeholder="01:02:54" pattern="\d{2}:\d{2}:\d{2}" maxlength="8" inputmode="numeric" :disabled="loading" />
 		</Field>
 		<Field label="Played At (YYYY-MM-DD HH:MM:SS)">
 			<input v-model="playedAt" type="text" placeholder="2026-01-10 18:00:00" :disabled="loading" />

@@ -6,6 +6,7 @@ import PlayerForm from '../components/PlayerForm.vue';
 import Pagination from '../components/Pagination.vue';
 import FlashMessage from '../components/FlashMessage.vue';
 import { useFlash } from '../composables/useFlash';
+import { useTableSearch } from '../composables/useTableSearch';
 import { isAuthed } from '../auth';
 
 const players = ref<Player[]>([]);
@@ -14,6 +15,13 @@ const totalPages = ref(1);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const { flash, flashMessage } = useFlash();
+
+const { query, results, loading: searchLoading, error: searchError, total, searching, tableItems, tableLoading } = useTableSearch<Player>(
+	players,
+	loading,
+	() => playersApi.listAll(),
+	(p, q) => `${p.name} ${p.country ?? ''} ${p.twitch_url ?? ''}`.toLowerCase().includes(q),
+);
 
 const showForm = ref(false);
 const editing = ref<Player | null>(null);
@@ -93,13 +101,20 @@ onMounted(load);
 			@cancel="closeForm"
 		/>
 
-		<p v-if="loading && !players.length">Loading players...</p>
-		<p v-else-if="error && !players.length" style="color: red;">{{ error }}</p>
-		<p v-else-if="!loading && !error && !players.length">No players found.</p>
+		<input v-model="query" type="search" placeholder="Search players (name, country, twitch)..." style="margin: 0.75rem 0; padding: 0.25rem 0.5rem;" />
 
-		<p v-if="loading && players.length" style="color: #6b7280; margin: 0.5rem 0;">Loading...</p>
+		<p v-if="searching && searchLoading && !tableItems.length">Searching players...</p>
+		<p v-else-if="searching && searchError && !tableItems.length" style="color: red;">{{ searchError }}</p>
+		<p v-else-if="searching && !searchLoading && !searchError && !tableItems.length">No players match "{{ query.trim() }}".</p>
+		<p v-else-if="!searching && loading && !players.length">Loading players...</p>
+		<p v-else-if="!searching && error && !players.length" style="color: red;">{{ error }}</p>
+		<p v-else-if="!searching && !loading && !error && !players.length">No players found.</p>
 
-		<table v-if="players.length" :class="{ 'is-loading': loading }" style="border-collapse: collapse; margin: 0.75rem 0;">
+		<p v-if="searching && results.length" style="color: #6b7280; margin: 0.5rem 0;">{{ results.length }} of {{ total }} results</p>
+		<p v-else-if="!searching && loading && players.length" style="color: #6b7280; margin: 0.5rem 0;">Loading...</p>
+		<p v-if="searching && searchLoading && results.length" style="color: #6b7280; margin: 0.5rem 0;">Searching...</p>
+
+		<table v-if="tableItems.length" :class="{ 'is-loading': tableLoading }" style="border-collapse: collapse; margin: 0.75rem 0;">
 			<thead>
 				<tr>
 					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">ID</th>
@@ -110,7 +125,7 @@ onMounted(load);
 				</tr>
 			</thead>
 			<tbody>
-				<tr v-for="player in players" :key="player.id">
+				<tr v-for="player in tableItems" :key="player.id">
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ player.id }}</td>
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">
 						<RouterLink :to="`/players/${player.id}`">{{ player.name }}</RouterLink>
@@ -128,7 +143,7 @@ onMounted(load);
 			</tbody>
 		</table>
 
-		<Pagination :page="page" :total-pages="totalPages" :disabled="loading" @change="onPageChange" />
+		<Pagination v-if="!searching" :page="page" :total-pages="totalPages" :disabled="loading" @change="onPageChange" />
 	</div>
 </template>
 

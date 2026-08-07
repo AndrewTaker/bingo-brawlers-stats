@@ -87,6 +87,19 @@ export function parseClock(input: string): number | null {
 	return null;
 }
 
+// parseClockStrict requires an exact "HH:MM:SS" format with two zero-padded
+// digits per part (e.g. "01:02:54") and returns the total seconds, or null.
+export function parseClockStrict(input: string): number | null {
+	const value = input.trim();
+	const m = /^(\d{2}):(\d{2}):(\d{2})$/.exec(value);
+	if (!m) return null;
+	const hours = Number(m[1]);
+	const minutes = Number(m[2]);
+	const seconds = Number(m[3]);
+	if (minutes > 59 || seconds > 59) return null;
+	return hours * 3600 + minutes * 60 + seconds;
+}
+
 export function formatPercent(value: number): string {
 	return `${Math.round(value * 100)}%`;
 }

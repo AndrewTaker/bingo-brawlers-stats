@@ -7,6 +7,7 @@ import Pagination from '../components/Pagination.vue';
 import Spoiler from '../components/Spoiler.vue';
 import FlashMessage from '../components/FlashMessage.vue';
 import { useFlash } from '../composables/useFlash';
+import { useTableSearch } from '../composables/useTableSearch';
 import { formatClock } from '../components/stats/palette';
 import { isAuthed } from '../auth';
 
@@ -16,6 +17,13 @@ const totalPages = ref(1);
 const loading = ref(false);
 const error = ref<string | null>(null);
 const { flash, flashMessage } = useFlash();
+
+const { query, results, loading: searchLoading, error: searchError, total, searching, tableItems, tableLoading } = useTableSearch<Match>(
+	matches,
+	loading,
+	() => matchesApi.listAll(),
+	(m, q) => `${m.player_one.name} ${m.player_two.name} s${m.season.number} season ${m.season.number}`.toLowerCase().includes(q),
+);
 
 const showForm = ref(false);
 const editing = ref<Match | null>(null);
@@ -95,13 +103,20 @@ onMounted(load);
 			@cancel="closeForm"
 		/>
 
-		<p v-if="loading && !matches.length">Loading matches...</p>
-		<p v-else-if="error && !matches.length" style="color: red;">{{ error }}</p>
-		<p v-else-if="!loading && !error && !matches.length">No matches found.</p>
+		<input v-model="query" type="search" placeholder="Search matches (players, season)..." style="margin: 0.75rem 0; padding: 0.25rem 0.5rem;" />
 
-		<p v-if="loading && matches.length" style="color: #6b7280; margin: 0.5rem 0;">Loading...</p>
+		<p v-if="searching && searchLoading && !tableItems.length">Searching matches...</p>
+		<p v-else-if="searching && searchError && !tableItems.length" style="color: red;">{{ searchError }}</p>
+		<p v-else-if="searching && !searchLoading && !searchError && !tableItems.length">No matches match "{{ query.trim() }}".</p>
+		<p v-else-if="!searching && loading && !matches.length">Loading matches...</p>
+		<p v-else-if="!searching && error && !matches.length" style="color: red;">{{ error }}</p>
+		<p v-else-if="!searching && !loading && !error && !matches.length">No matches found.</p>
 
-		<table v-if="matches.length" :class="{ 'is-loading': loading }" style="border-collapse: collapse; margin: 0.75rem 0;">
+		<p v-if="searching && results.length" style="color: #6b7280; margin: 0.5rem 0;">{{ results.length }} of {{ total }} results</p>
+		<p v-else-if="!searching && loading && matches.length" style="color: #6b7280; margin: 0.5rem 0;">Loading...</p>
+		<p v-if="searching && searchLoading && results.length" style="color: #6b7280; margin: 0.5rem 0;">Searching...</p>
+
+		<table v-if="tableItems.length" :class="{ 'is-loading': tableLoading }" style="border-collapse: collapse; margin: 0.75rem 0;">
 			<thead>
 				<tr>
 					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">ID</th>
@@ -115,7 +130,7 @@ onMounted(load);
 				</tr>
 			</thead>
 			<tbody>
-				<tr v-for="match in matches" :key="match.id">
+				<tr v-for="match in tableItems" :key="match.id">
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ match.id }}</td>
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">S{{ match.season.number }}</td>
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">
@@ -134,7 +149,7 @@ onMounted(load);
 			</tbody>
 		</table>
 
-		<Pagination :page="page" :total-pages="totalPages" :disabled="loading" @change="onPageChange" />
+		<Pagination v-if="!searching" :page="page" :total-pages="totalPages" :disabled="loading" @change="onPageChange" />
 	</div>
 </template>
 

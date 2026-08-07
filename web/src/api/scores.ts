@@ -1,4 +1,4 @@
-import { list, request } from './client';
+import { list, listAll, request } from './client';
 import type { Page, Score } from './types';
 
 export interface CreateScorePayload {
@@ -19,6 +19,9 @@ const BASE_URL = '/api/v1/scores';
 export const scoresApi = {
 	getAll: (page = 1, limit = 20, matchId?: number): Promise<Page<Score>> =>
 		list<Score>(BASE_URL, { page, limit, match_id: matchId }),
+
+	listAll: (limit = 100): Promise<Score[]> =>
+		listAll<Score>(BASE_URL, {}, limit),
 
 	getById: (id: number) =>
 		request<Score>(`${BASE_URL}/${id}`),

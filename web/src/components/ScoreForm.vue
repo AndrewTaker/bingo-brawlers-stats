@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import { matchesApi } from '../api/matches';
 import { scoresApi, type CreateScorePayload } from '../api/scores';
 import { squaresApi } from '../api/squares';
 import type { Match, Player, Score, Square } from '../api/types';
 import Field from './Field.vue';
+import SearchSelect from './SearchSelect.vue';
+import { formatClock, parseClockStrict } from './stats/palette';
 
 const props = defineProps<{ initial?: Score | null }>();
 
@@ -16,10 +18,10 @@ const emit = defineEmits<{
 const matches = ref<Match[]>([]);
 const squares = ref<Square[]>([]);
 
-const matchId = ref<number>(0);
+const matchId = ref<number | null>(0);
 const playerId = ref<number>(0);
-const squareId = ref<number>(0);
-const timestamp = ref<number>(0);
+const squareId = ref<number | null>(0);
+const timestampInput = ref('');
 
 const matchParticipants = ref<Array<{ id: number; name: string }>>([]);
 
@@ -33,7 +35,7 @@ watch(
 			matchId.value = sc.match_id;
 			playerId.value = sc.player.id;
 			squareId.value = sc.square.id;
-			timestamp.value = sc.timestamp;
+			timestampInput.value = sc.timestamp ? formatClock(sc.timestamp) : '';
 		}
 	},
 	{ immediate: true },
@@ -75,12 +77,14 @@ watch(
 
 async function loadOptions() {
 	try {
-		const [matchesRes, squaresRes] = await Promise.all([
-			matchesApi.getAll(1, 100),
-			squaresApi.getAll(1, 100),
+		const [allMatches, allSquares] = await Promise.all([
+			matchesApi.listAll(),
+			squaresApi.listAll(),
 		]);
-		matches.value = matchesRes.data;
-		squares.value = squaresRes.data;
+		matches.value = [...allMatches].sort(
+			(a, b) => b.played_at.localeCompare(a.played_at) || b.id - a.id,
+		);
+		squares.value = allSquares;
 
 		if (matchId.value) {
 			const match = matches.value.find((m) => m.id === matchId.value);
@@ -102,14 +106,44 @@ function matchLabel(m: Match): string {
 	return `${m.player_one.name} vs ${m.player_two.name} (S${m.season.number})`;
 }
 
+const matchOptions = computed(() =>
+	matches.value.map((m) => ({ id: m.id, label: matchLabel(m) })),
+);
+
+const squareOptions = computed(() =>
+	squares.value.map((s) => ({
+		id: s.id,
+		label: s.game_type === 'dlc' ? `${s.name} (DLC)` : s.name,
+	})),
+);
+
 async function submit() {
 	error.value = null;
+
+	if (!matchId.value) {
+		error.value = 'Select a match';
+		return;
+	}
+	if (!playerId.value) {
+		error.value = 'Select a player';
+		return;
+	}
+	if (!squareId.value) {
+		error.value = 'Select a square';
+		return;
+	}
+
+	const timestamp = timestampInput.value.trim() ? parseClockStrict(timestampInput.value) : 0;
+	if (timestamp === null) {
+		error.value = 'Timestamp must be HH:MM:SS (e.g. 01:02:54)';
+		return;
+	}
 
 	const payload: CreateScorePayload = {
 		match_id: matchId.value,
 		player_id: playerId.value,
 		square_id: squareId.value,
-		timestamp: timestamp.value || 0,
+		timestamp,
 	};
 
 	loading.value = true;
@@ -132,10 +166,7 @@ async function submit() {
 	<form @submit.prevent="submit" style="margin: 0.75rem 0; padding: 0.75rem; border: 1px solid #ccc;">
 		<h3>{{ initial ? 'Edit Score' : 'New Score' }}</h3>
 		<Field label="Match" required>
-			<select v-model.number="matchId" :disabled="loading" required>
-				<option :value="0" disabled>Select match...</option>
-				<option v-for="m in matches" :key="m.id" :value="m.id">{{ matchLabel(m) }}</option>
-			</select>
+			<SearchSelect v-model="matchId" :options="matchOptions" placeholder="Search match..." :disabled="loading" />
 		</Field>
 		<Field label="Player" required>
 			<select v-model.number="playerId" :disabled="loading || !matchId" required>
@@ -144,13 +175,10 @@ async function submit() {
 			</select>
 		</Field>
 		<Field label="Square" required>
-			<select v-model.number="squareId" :disabled="loading" required>
-				<option :value="0" disabled>Select square...</option>
-				<option v-for="s in squares" :key="s.id" :value="s.id">{{ s.name }}</option>
-			</select>
+			<SearchSelect v-model="squareId" :options="squareOptions" placeholder="Search square..." :disabled="loading" />
 		</Field>
-		<Field label="Timestamp (seconds since match start)" required>
-			<input v-model.number="timestamp" type="number" min="0" required :disabled="loading" />
+		<Field label="Timestamp (HH:MM:SS since match start)" required>
+			<input v-model="timestampInput" type="text" placeholder="01:02:54" pattern="\d{2}:\d{2}:\d{2}" maxlength="8" inputmode="numeric" required :disabled="loading" />
 		</Field>
 		<p v-if="error" style="color: red;">{{ error }}</p>
 		<div>
