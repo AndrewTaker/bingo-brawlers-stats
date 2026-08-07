@@ -23,11 +23,19 @@ import (
 )
 
 func main() {
-	for _, path := range []string{"./bb.sqlite3", "./bb.sqlite3-wal", "./bb.sqlite3-shm"} {
-		_ = os.Remove(path)
+	dbPath := os.Getenv("BB_DB_PATH")
+	if dbPath == "" {
+		dbPath = "./bb.sqlite3"
 	}
 
-	store, err := store.NewStore("./bb.sqlite3")
+	if v := os.Getenv("BB_WIPE_DB"); v == "true" || v == "1" {
+		for _, path := range []string{dbPath, dbPath + "-wal", dbPath + "-shm"} {
+			_ = os.Remove(path)
+		}
+		log.Printf("BB_WIPE_DB=true: removed database files for %s", dbPath)
+	}
+
+	store, err := store.NewStore(dbPath)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -107,6 +115,9 @@ func main() {
 	e.GET("/api/v1/stats/seasons", handler.GetSeasonStats)
 	e.GET("/api/v1/stats/squares", handler.GetSquareStats)
 
+	e.GET("/api/v1/spec", serveOpenAPISpec)
+	e.GET("/docs", serveSwaggerUI)
+
 	webFS, err := bb.GetWebFS()
 	if err != nil {
 		log.Fatalf("failed to initialize web fs: %v", err)
@@ -114,9 +125,47 @@ func main() {
 
 	e.GET("/*", spaHandler(webFS))
 
-	if err := e.Start(":1323"); err != nil {
+	port := os.Getenv("BB_PORT")
+	if n, err := strconv.Atoi(port); err != nil || n <= 0 || n > 65535 {
+		port = "1323"
+	}
+
+	log.Printf("starting server on :%s (db: %s)", port, dbPath)
+
+	if err := e.Start(":" + port); err != nil {
 		e.Logger.Error("failed to start server", "error", err)
 	}
+}
+
+func serveOpenAPISpec(c *echo.Context) error {
+	c.Response().Header().Set("Content-Type", "application/yaml")
+	return c.Blob(http.StatusOK, "application/yaml", bb.GetOpenAPISpec())
+}
+
+func serveSwaggerUI(c *echo.Context) error {
+	const page = `<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Bingo Brawlers API — Docs</title>
+	<link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+</head>
+<body>
+	<div id="swagger-ui"></div>
+	<script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
+	<script>
+		window.onload = function () {
+			window.ui = SwaggerUIBundle({
+				url: '/api/v1/spec',
+				dom_id: '#swagger-ui',
+				deepLinking: true,
+			});
+		};
+	</script>
+</body>
+</html>`
+	return c.HTML(http.StatusOK, page)
 }
 
 func spaHandler(staticFS fs.FS) echo.HandlerFunc {
