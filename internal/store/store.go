@@ -75,7 +75,7 @@ func (s *Store) initSchema(ctx context.Context) error {
 		player_two_points INTEGER DEFAULT 0,
 		winner_id INTEGER,
 		season_id INTEGER NOT NULL,
-		played_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+		played_at DATE DEFAULT CURRENT_DATE,
 		win_condition TEXT CHECK (win_condition in ('line', 'majority')),
 		duration INTEGER DEFAULT 0,
 

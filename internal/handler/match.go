@@ -59,7 +59,7 @@ type MatchDetailResponse struct {
 func toMatchDetail(m store.MatchJoin) MatchDetailResponse {
 	resp := MatchDetailResponse{
 		ID:           m.ID,
-		PlayedAt:     m.PlayedAt.Format("2006-01-02 15:04:05"),
+		PlayedAt:     m.PlayedAt.Format("2006-01-02"),
 		WinCondition: m.WinCondition,
 		Duration:     m.Duration,
 		PlayerOne: MatchPlayerResponse{

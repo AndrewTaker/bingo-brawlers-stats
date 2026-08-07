@@ -170,7 +170,7 @@ func (s *Store) CreateMatch(ctx context.Context, p CreateMatchParams) (int64, er
 		p.PlayerTwoID,
 		p.WinnerID,
 		p.SeasonID,
-		p.PlayedAt,
+		p.PlayedAt.Format("2006-01-02"),
 		p.WinCondition,
 		p.Duration,
 	).Scan(&id)
@@ -203,7 +203,7 @@ func (s *Store) UpdateMatch(ctx context.Context, p UpdateMatchParams) error {
 	}
 	if p.PlayedAt != nil {
 		setClauses = append(setClauses, "played_at = ?")
-		args = append(args, *p.PlayedAt)
+		args = append(args, p.PlayedAt.Format("2006-01-02"))
 	}
 	if p.WinCondition != nil {
 		setClauses = append(setClauses, "win_condition = ?")

@@ -11,7 +11,7 @@ import (
 
 var validWinConditions = map[string]bool{"line": true, "majority": true}
 
-const matchTimeLayout = "2006-01-02 15:04:05"
+const matchTimeLayout = "2006-01-02"
 
 type CreateMatchParams struct {
 	PlayerOneID  int64
@@ -239,7 +239,7 @@ func parsePlayedAt(playedAt *string) (*time.Time, error) {
 
 	t, err := time.Parse(matchTimeLayout, value)
 	if err != nil {
-		return nil, errors.New("played_at must be formatted as 'YYYY-MM-DD HH:MM:SS'")
+		return nil, errors.New("played_at must be formatted as 'YYYY-MM-DD'")
 	}
 
 	return &t, nil

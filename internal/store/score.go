@@ -64,7 +64,7 @@ func (s *Store) GetAllScores(ctx context.Context, matchID *int64, limit, offset 
 		query += "WHERE sc.match_id = ? "
 		args = append(args, *matchID)
 	}
-	query += "ORDER BY sc.id LIMIT ? OFFSET ?"
+	query += "ORDER BY sc.id DESC LIMIT ? OFFSET ?"
 	args = append(args, limit, offset)
 
 	rows, err := s.db.QueryContext(ctx, query, args...)

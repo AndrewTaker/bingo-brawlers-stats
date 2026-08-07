@@ -401,7 +401,7 @@ func (h *Handler) GetPlayerStats(c *echo.Context) error {
 			PointsFor:     r.PointsFor,
 			PointsAgainst: r.PointsAgainst,
 			SeasonNumber:  r.SeasonNumber,
-			PlayedAt:      r.PlayedAt.Format("2006-01-02 15:04:05"),
+			PlayedAt:      r.PlayedAt.Format("2006-01-02"),
 			WinCondition:  r.WinCondition,
 		})
 	}
