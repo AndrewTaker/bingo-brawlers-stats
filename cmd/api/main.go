@@ -58,7 +58,7 @@ func main() {
 		slog.Warn("BB_PASETO_SECRET not set, using a random key; tokens will be invalidated on restart")
 	}
 
-	ttlHours := 24
+	ttlHours := 6
 	if v := os.Getenv("BB_TOKEN_TTL_HOURS"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n > 0 {
 			ttlHours = n
