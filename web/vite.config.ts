@@ -18,7 +18,7 @@ export default defineConfig({
 	server: {
 		proxy: {
 			'/api': {
-				target: 'http://localhost:1323',
+				target: process.env.BB_API_BASE_URL ?? 'http://localhost:1323',
 				changeOrigin: true,
 			},
 		},
