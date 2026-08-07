@@ -74,7 +74,7 @@ func (h *Handler) GetAllSquares(c *echo.Context) error {
 	squares, total, err := h.s.GetAllSquares(c.Request().Context(), limit, offset)
 	if err != nil {
 		c.Logger().Error("failed to get squares", "error", err)
-		return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
+		return ErrResponse(c, http.StatusInternalServerError, store.ErrInternalServerError.Error())
 	}
 
 	dto := make([]SquareDetailResponse, 0, len(squares))
@@ -113,7 +113,7 @@ func (h *Handler) UpdateSquare(c *echo.Context) error {
 	})
 	if err != nil {
 		c.Logger().Error("failed to update square", "error", err)
-		return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
+		return ErrResponse(c, http.StatusInternalServerError, store.ErrInternalServerError.Error())
 	}
 
 	return c.JSON(http.StatusOK, SquareDetailResponse{
@@ -131,7 +131,7 @@ func (h *Handler) DeleteSquare(c *echo.Context) error {
 
 	if err := h.s.DeleteSquare(c.Request().Context(), id); err != nil {
 		c.Logger().Error("failed to delete square", "error", err)
-		return ErrResponse(c, http.StatusBadRequest, store.ErrInternalServerError.Error())
+		return ErrResponse(c, http.StatusInternalServerError, store.ErrInternalServerError.Error())
 	}
 
 	return c.NoContent(http.StatusNoContent)

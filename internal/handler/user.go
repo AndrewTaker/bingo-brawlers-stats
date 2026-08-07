@@ -49,6 +49,7 @@ func (h *Handler) Login(c *echo.Context) error {
 
 	user, err := h.s.LoginUser(c.Request().Context(), req.Username, req.Password)
 	if err != nil {
+		c.Logger().Warn("login failed", "username", req.Username)
 		return ErrResponse(c, http.StatusUnauthorized, err.Error())
 	}
 

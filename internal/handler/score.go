@@ -108,7 +108,7 @@ func (h *Handler) GetAllScores(c *echo.Context) error {
 	scores, total, err := h.s.GetAllScores(c.Request().Context(), matchID, limit, offset)
 	if err != nil {
 		c.Logger().Error("failed to get scores", "error", err)
-		return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
+		return ErrResponse(c, http.StatusInternalServerError, store.ErrInternalServerError.Error())
 	}
 
 	dto := make([]ScoreDetailResponse, 0, len(scores))

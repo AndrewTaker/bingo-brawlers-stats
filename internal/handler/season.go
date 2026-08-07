@@ -66,7 +66,7 @@ func (h *Handler) GetAllSeasons(c *echo.Context) error {
 	seasons, total, err := h.s.GetAllSeasons(c.Request().Context(), limit, offset)
 	if err != nil {
 		c.Logger().Error("failed to get seasons", "error", err)
-		return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
+		return ErrResponse(c, http.StatusInternalServerError, store.ErrInternalServerError.Error())
 	}
 
 	dto := make([]SeasonDetailResponse, 0, len(seasons))
@@ -108,7 +108,7 @@ func (h *Handler) UpdateSeason(c *echo.Context) error {
 			return ErrResponse(c, http.StatusNotFound, store.ErrNotFound.Error())
 		default:
 			c.Logger().Error("failed to update season", "error", err)
-			return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
+			return ErrResponse(c, http.StatusInternalServerError, store.ErrInternalServerError.Error())
 		}
 	}
 

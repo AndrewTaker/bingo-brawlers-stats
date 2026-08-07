@@ -138,7 +138,7 @@ func (h *Handler) GetAllMatches(c *echo.Context) error {
 	matches, total, err := h.s.GetAllMatches(c.Request().Context(), limit, offset)
 	if err != nil {
 		c.Logger().Error("failed to get matches", "error", err)
-		return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
+		return ErrResponse(c, http.StatusInternalServerError, store.ErrInternalServerError.Error())
 	}
 
 	dto := make([]MatchDetailResponse, 0, len(matches))

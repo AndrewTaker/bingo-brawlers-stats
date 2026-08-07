@@ -10,7 +10,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"io/fs"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -23,6 +23,9 @@ import (
 )
 
 func main() {
+	logger := newLogger()
+	slog.SetDefault(logger)
+
 	dbPath := os.Getenv("BB_DB_PATH")
 	if dbPath == "" {
 		dbPath = "./bb.sqlite3"
@@ -32,12 +35,13 @@ func main() {
 		for _, path := range []string{dbPath, dbPath + "-wal", dbPath + "-shm"} {
 			_ = os.Remove(path)
 		}
-		log.Printf("BB_WIPE_DB=true: removed database files for %s", dbPath)
+		slog.Info("database files removed", "db_path", dbPath)
 	}
 
 	store, err := store.NewStore(dbPath)
 	if err != nil {
-		log.Fatal(err)
+		slog.Error("failed to open store", "error", err)
+		os.Exit(1)
 	}
 	defer store.Close()
 
@@ -48,7 +52,7 @@ func main() {
 		buf := make([]byte, 32)
 		_, _ = rand.Read(buf)
 		secret = hex.EncodeToString(buf)
-		log.Println("WARNING: BB_PASETO_SECRET not set, using a random key; tokens will be invalidated on restart")
+		slog.Warn("BB_PASETO_SECRET not set, using a random key; tokens will be invalidated on restart")
 	}
 
 	ttlHours := 24
@@ -64,11 +68,59 @@ func main() {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := service.BootstrapSuperuser(ctx, os.Getenv("BB_SUPERUSER_USERNAME"), os.Getenv("BB_SUPERUSER_PASSWORD")); err != nil {
-		log.Printf("WARNING: failed to bootstrap superuser: %v", err)
+		slog.Warn("failed to bootstrap superuser", "error", err)
 	}
 
 	e := echo.New()
-	e.Use(middleware.RequestLogger())
+	e.Logger = logger
+	e.Use(middleware.RequestIDWithConfig(middleware.RequestIDConfig{
+		RequestIDHandler: func(c *echo.Context, id string) {
+			c.SetLogger(c.Logger().With(slog.String("request_id", id)))
+		},
+	}))
+	e.Use(middleware.RequestLoggerWithConfig(middleware.RequestLoggerConfig{
+		LogLatency:       true,
+		LogRemoteIP:      true,
+		LogHost:          true,
+		LogMethod:        true,
+		LogURI:           true,
+		LogUserAgent:     true,
+		LogStatus:        true,
+		LogContentLength: true,
+		LogResponseSize:  true,
+		HandleError:      true,
+		LogValuesFunc: func(c *echo.Context, v middleware.RequestLoggerValues) error {
+			logger := c.Logger()
+			if v.Error == nil {
+				logger.LogAttrs(context.Background(), slog.LevelInfo, "REQUEST",
+					slog.String("method", v.Method),
+					slog.String("uri", v.URI),
+					slog.Int("status", v.Status),
+					slog.Duration("latency", v.Latency),
+					slog.String("host", v.Host),
+					slog.String("bytes_in", v.ContentLength),
+					slog.Int64("bytes_out", v.ResponseSize),
+					slog.String("user_agent", v.UserAgent),
+					slog.String("remote_ip", v.RemoteIP),
+				)
+				return nil
+			}
+
+			logger.LogAttrs(context.Background(), slog.LevelError, "REQUEST_ERROR",
+				slog.String("method", v.Method),
+				slog.String("uri", v.URI),
+				slog.Int("status", v.Status),
+				slog.Duration("latency", v.Latency),
+				slog.String("host", v.Host),
+				slog.String("bytes_in", v.ContentLength),
+				slog.Int64("bytes_out", v.ResponseSize),
+				slog.String("user_agent", v.UserAgent),
+				slog.String("remote_ip", v.RemoteIP),
+				slog.String("error", v.Error.Error()),
+			)
+			return nil
+		},
+	}))
 	e.Use(middleware.Recover())
 	e.Use(handler.AuthMiddleware)
 
@@ -120,7 +172,8 @@ func main() {
 
 	webFS, err := bb.GetWebFS()
 	if err != nil {
-		log.Fatalf("failed to initialize web fs: %v", err)
+		slog.Error("failed to initialize web fs", "error", err)
+		os.Exit(1)
 	}
 
 	e.GET("/*", spaHandler(webFS))
@@ -130,11 +183,27 @@ func main() {
 		port = "1323"
 	}
 
-	log.Printf("starting server on :%s (db: %s)", port, dbPath)
+	slog.Info("server started", "port", port, "db_path", dbPath)
 
 	if err := e.Start(":" + port); err != nil {
 		e.Logger.Error("failed to start server", "error", err)
 	}
+}
+
+func newLogger() *slog.Logger {
+	level := slog.LevelInfo
+	switch strings.ToLower(os.Getenv("BB_LOG_LEVEL")) {
+	case "debug":
+		level = slog.LevelDebug
+	case "info":
+		level = slog.LevelInfo
+	case "warn", "warning":
+		level = slog.LevelWarn
+	case "error":
+		level = slog.LevelError
+	}
+
+	return slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
 }
 
 func serveOpenAPISpec(c *echo.Context) error {

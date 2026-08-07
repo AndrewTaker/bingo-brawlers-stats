@@ -46,16 +46,19 @@ func (h *Handler) AuthMiddleware(next echo.HandlerFunc) echo.HandlerFunc {
 
 		token := bearerToken(c)
 		if token == "" {
+			c.Logger().Warn("unauthorized request: missing bearer token")
 			return ErrResponse(c, http.StatusUnauthorized, "unauthorized")
 		}
 
 		claims, err := h.auth.Verify(token)
 		if err != nil {
+			c.Logger().Warn("unauthorized request: invalid bearer token")
 			return ErrResponse(c, http.StatusUnauthorized, "unauthorized")
 		}
 
 		user, err := h.s.GetUserByID(c.Request().Context(), claims.UserID)
 		if err != nil {
+			c.Logger().Warn("unauthorized request: user not found", "user_id", claims.UserID)
 			return ErrResponse(c, http.StatusUnauthorized, "unauthorized")
 		}
 

@@ -79,7 +79,7 @@ func (h *Handler) GetAllPlayers(c *echo.Context) error {
 	players, total, err := h.s.GetAllPlayers(c.Request().Context(), limit, offset)
 	if err != nil {
 		c.Logger().Error("failed to get players", "error", err)
-		return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
+		return ErrResponse(c, http.StatusInternalServerError, store.ErrInternalServerError.Error())
 	}
 
 	dto := make([]PlayerDetailResponse, 0, len(players))
@@ -124,7 +124,7 @@ func (h *Handler) UpdatePlayer(c *echo.Context) error {
 			return ErrResponse(c, http.StatusNotFound, store.ErrNotFound.Error())
 		default:
 			c.Logger().Error("failed to update player", "error", err)
-			return ErrResponse(c, http.StatusInternalServerError, echo.ErrInternalServerError.Error())
+			return ErrResponse(c, http.StatusInternalServerError, store.ErrInternalServerError.Error())
 		}
 	}
 
