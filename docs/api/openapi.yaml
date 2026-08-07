@@ -1283,7 +1283,7 @@ components:
         played_at:
           type: string
           nullable: true
-          description: 'Timestamp `YYYY-MM-DD HH:MM:SS`; defaults to now when omitted'
+          description: 'Date `YYYY-MM-DD`; defaults to today when omitted'
         win_condition:
           $ref: '#/components/schemas/WinCondition'
         duration:
@@ -1314,7 +1314,7 @@ components:
         played_at:
           type: string
           nullable: true
-          description: 'Timestamp `YYYY-MM-DD HH:MM:SS`'
+          description: 'Date `YYYY-MM-DD`'
         win_condition:
           $ref: '#/components/schemas/WinCondition'
         duration:
@@ -1335,7 +1335,7 @@ components:
           format: int64
         played_at:
           type: string
-          description: 'Timestamp `YYYY-MM-DD HH:MM:SS`'
+          description: 'Date `YYYY-MM-DD`'
         win_condition:
           $ref: '#/components/schemas/WinCondition'
         duration:
@@ -1670,7 +1670,7 @@ components:
           format: int64
         played_at:
           type: string
-          description: 'Timestamp `YYYY-MM-DD HH:MM:SS`'
+          description: 'Date `YYYY-MM-DD`'
         win_condition:
           type: string
 
