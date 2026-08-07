@@ -1,0 +1,1851 @@
+openapi: 3.0.3
+info:
+  title: Bingo Brawlers API
+  version: 1.0.0
+  description: >
+    REST API for the Elden Ring Bingo Brawlers league. The app tracks players,
+    seasons, bingo squares, matches and per-match scores, and exposes aggregate
+    statistics. The frontend is served by the same Go binary; all `/api/v1/*`
+    routes are JSON.
+
+
+    Authentication uses PASETO bearer tokens issued by `POST /api/v1/auth/login`.
+    By default all `GET`/`HEAD`/`OPTIONS` requests are public (except user
+    management), while all mutations require a valid token. Only superusers may
+    create or list users.
+servers:
+  - url: http://localhost:1323
+    description: Default local development server
+tags:
+  - name: Auth
+    description: Login and token issuance
+  - name: Users
+    description: User management (superuser only for create/list)
+  - name: Players
+    description: League participants
+  - name: Seasons
+    description: Competition seasons
+  - name: Squares
+    description: Bingo squares
+  - name: Matches
+    description: Head-to-head bingo matches
+  - name: Scores
+    description: Per-match square completions
+  - name: Stats
+    description: Aggregate statistics and leaderboards
+
+paths:
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      summary: Log in and obtain a bearer token
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Successful login
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/v1/users:
+    post:
+      tags: [Users]
+      summary: Create a user (superuser only)
+      operationId: createUser
+      security: [bearerAuth: []]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateUserRequest'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      tags: [Users]
+      summary: List all users (superuser only)
+      operationId: listUsers
+      security: [bearerAuth: []]
+      responses:
+        '200':
+          description: List of users
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/users/me:
+    get:
+      tags: [Users]
+      summary: Get the currently authenticated user
+      operationId: getCurrentUser
+      security: [bearerAuth: []]
+      responses:
+        '200':
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/v1/players:
+    post:
+      tags: [Players]
+      summary: Create a player
+      operationId: createPlayer
+      security: [bearerAuth: []]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePlayerRequest'
+      responses:
+        '201':
+          description: Player created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IDResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags: [Players]
+      summary: List players (paginated)
+      operationId: listPlayers
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated player list
+          content:
+            application/json:
+              schema:
+                type: object
+                allOf:
+                  - $ref: '#/components/schemas/PageResponse'
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Player'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/players/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PlayerID'
+    get:
+      tags: [Players]
+      summary: Get a player by id
+      operationId: getPlayer
+      security: []
+      responses:
+        '200':
+          description: Player detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [Players]
+      summary: Update a player
+      operationId: updatePlayer
+      security: [bearerAuth: []]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePlayerRequest'
+      responses:
+        '200':
+          description: Updated player
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Player'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [Players]
+      summary: Delete a player
+      operationId: deletePlayer
+      security: [bearerAuth: []]
+      responses:
+        '204':
+          description: Deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/seasons:
+    post:
+      tags: [Seasons]
+      summary: Create a season
+      operationId: createSeason
+      security: [bearerAuth: []]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSeasonRequest'
+      responses:
+        '201':
+          description: Season created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IDResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags: [Seasons]
+      summary: List seasons (paginated)
+      operationId: listSeasons
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated season list
+          content:
+            application/json:
+              schema:
+                type: object
+                allOf:
+                  - $ref: '#/components/schemas/PageResponse'
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Season'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/seasons/{id}:
+    parameters:
+      - $ref: '#/components/parameters/SeasonID'
+    get:
+      tags: [Seasons]
+      summary: Get a season by id
+      operationId: getSeason
+      security: []
+      responses:
+        '200':
+          description: Season detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Season'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [Seasons]
+      summary: Update a season
+      operationId: updateSeason
+      security: [bearerAuth: []]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSeasonRequest'
+      responses:
+        '200':
+          description: Updated season
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Season'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [Seasons]
+      summary: Delete a season
+      operationId: deleteSeason
+      security: [bearerAuth: []]
+      responses:
+        '204':
+          description: Deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/squares:
+    post:
+      tags: [Squares]
+      summary: Create a square
+      operationId: createSquare
+      security: [bearerAuth: []]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSquareRequest'
+      responses:
+        '201':
+          description: Square created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IDResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags: [Squares]
+      summary: List squares (paginated)
+      operationId: listSquares
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated square list
+          content:
+            application/json:
+              schema:
+                type: object
+                allOf:
+                  - $ref: '#/components/schemas/PageResponse'
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Square'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/squares/{id}:
+    parameters:
+      - $ref: '#/components/parameters/SquareID'
+    get:
+      tags: [Squares]
+      summary: Get a square by id
+      operationId: getSquare
+      security: []
+      responses:
+        '200':
+          description: Square detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Square'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [Squares]
+      summary: Update a square
+      operationId: updateSquare
+      security: [bearerAuth: []]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSquareRequest'
+      responses:
+        '200':
+          description: Updated square
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Square'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [Squares]
+      summary: Delete a square
+      operationId: deleteSquare
+      security: [bearerAuth: []]
+      responses:
+        '204':
+          description: Deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/matches:
+    post:
+      tags: [Matches]
+      summary: Create a match
+      operationId: createMatch
+      description: >
+        Both players must exist and differ, the season must exist, and the
+        winner must be one of the two players (or omitted for a draw). The
+        players' points are recomputed from the number of scores recorded for
+        each player.
+      security: [bearerAuth: []]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateMatchRequest'
+      responses:
+        '201':
+          description: Match created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IDResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags: [Matches]
+      summary: List matches (paginated)
+      operationId: listMatches
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Paginated match list
+          content:
+            application/json:
+              schema:
+                type: object
+                allOf:
+                  - $ref: '#/components/schemas/PageResponse'
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Match'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/matches/{id}:
+    parameters:
+      - $ref: '#/components/parameters/MatchID'
+    get:
+      tags: [Matches]
+      summary: Get a match by id
+      operationId: getMatch
+      security: []
+      responses:
+        '200':
+          description: Match detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Match'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [Matches]
+      summary: Update a match
+      operationId: updateMatch
+      security: [bearerAuth: []]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMatchRequest'
+      responses:
+        '200':
+          description: Updated match
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Match'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [Matches]
+      summary: Delete a match
+      operationId: deleteMatch
+      security: [bearerAuth: []]
+      responses:
+        '204':
+          description: Deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/scores:
+    post:
+      tags: [Scores]
+      summary: Create a score
+      operationId: createScore
+      description: >
+        The match and square must exist and the player must participate in the
+        match. A player can only score each square once per match (unique
+        `match_id` + `player_id` + `square_id`). Match points are recomputed
+        afterwards.
+      security: [bearerAuth: []]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScoreRequest'
+      responses:
+        '201':
+          description: Score created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IDResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    get:
+      tags: [Scores]
+      summary: List scores (paginated), optionally filtered by match
+      operationId: listScores
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - name: match_id
+          in: query
+          description: Only return scores belonging to this match
+          required: false
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Paginated score list
+          content:
+            application/json:
+              schema:
+                type: object
+                allOf:
+                  - $ref: '#/components/schemas/PageResponse'
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Score'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/scores/{id}:
+    parameters:
+      - $ref: '#/components/parameters/ScoreID'
+    get:
+      tags: [Scores]
+      summary: Get a score by id
+      operationId: getScore
+      security: []
+      responses:
+        '200':
+          description: Score detail
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Score'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      tags: [Scores]
+      summary: Update a score
+      operationId: updateScore
+      security: [bearerAuth: []]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateScoreRequest'
+      responses:
+        '200':
+          description: Updated score
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Score'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [Scores]
+      summary: Delete a score
+      operationId: deleteScore
+      security: [bearerAuth: []]
+      responses:
+        '204':
+          description: Deleted
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/stats/overview:
+    get:
+      tags: [Stats]
+      summary: Get aggregate overview statistics
+      operationId: getOverviewStats
+      security: []
+      responses:
+        '200':
+          description: Overview statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Overview'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/stats/leaderboard:
+    get:
+      tags: [Stats]
+      summary: Get the leaderboard, optionally scoped to a season
+      operationId: getLeaderboardStats
+      security: []
+      parameters:
+        - name: season_id
+          in: query
+          description: Restrict to a single season
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - name: sort
+          in: query
+          description: Sort key; defaults to `wins`
+          required: false
+          schema:
+            type: string
+            enum: [wins, win_rate, points, matches]
+      responses:
+        '200':
+          description: Leaderboard
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Leaderboard'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/stats/players/{id}:
+    parameters:
+      - $ref: '#/components/parameters/PlayerID'
+    get:
+      tags: [Stats]
+      summary: Get detailed stats for a player, optionally scoped to a season
+      operationId: getPlayerStats
+      security: []
+      parameters:
+        - name: season_id
+          in: query
+          description: Restrict stats to a single season
+          required: false
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Player statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlayerStats'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/stats/head2head:
+    get:
+      tags: [Stats]
+      summary: Get head-to-head stats between two players
+      operationId: getHeadToHeadStats
+      security: []
+      parameters:
+        - name: player_one_id
+          in: query
+          description: First player id
+          required: true
+          schema:
+            type: integer
+            format: int64
+        - name: player_two_id
+          in: query
+          description: Second player id
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Head-to-head statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HeadToHead'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/stats/favorite-square:
+    get:
+      tags: [Stats]
+      summary: Get the most frequently completed square
+      operationId: getFavoriteSquareStats
+      description: >
+        With no filters this returns the most popular square across all
+        players. Adding `player_id` and/or `season_id` scopes the result.
+      security: []
+      parameters:
+        - name: player_id
+          in: query
+          description: Scope to a single player
+          required: false
+          schema:
+            type: integer
+            format: int64
+        - name: season_id
+          in: query
+          description: Scope to a single season
+          required: false
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Favorite square
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FavoriteSquare'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/stats/seasons:
+    get:
+      tags: [Stats]
+      summary: Get season statistics (champions, runner-ups, top players)
+      operationId: getSeasonStats
+      security: []
+      responses:
+        '200':
+          description: Season statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SeasonStats'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/stats/squares:
+    get:
+      tags: [Stats]
+      summary: Get square statistics (most/least completed, earliest)
+      operationId: getSquareStats
+      security: []
+      responses:
+        '200':
+          description: Square statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SquareStats'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/spec:
+    get:
+      tags: [Stats]
+      summary: Get the raw OpenAPI specification (this document)
+      operationId: getSpec
+      security: []
+      responses:
+        '200':
+          description: The OpenAPI specification as YAML
+          content:
+            application/yaml:
+              schema:
+                type: string
+
+  /docs:
+    get:
+      tags: [Stats]
+      summary: Interactive Swagger UI documentation page
+      operationId: getDocs
+      security: []
+      responses:
+        '200':
+          description: HTML page that renders the spec with Swagger UI
+          content:
+            text/html:
+              schema:
+                type: string
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: "PASETO token issued by POST /api/v1/auth/login. Send as `Authorization: Bearer <token>`."
+
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: Page number, 1-based
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    Limit:
+      name: limit
+      in: query
+      description: Items per page
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    PlayerID:
+      name: id
+      in: path
+      required: true
+      description: Player id
+      schema:
+        type: integer
+        format: int64
+    SeasonID:
+      name: id
+      in: path
+      required: true
+      description: Season id
+      schema:
+        type: integer
+        format: int64
+    SquareID:
+      name: id
+      in: path
+      required: true
+      description: Square id
+      schema:
+        type: integer
+        format: int64
+    MatchID:
+      name: id
+      in: path
+      required: true
+      description: Match id
+      schema:
+        type: integer
+        format: int64
+    ScoreID:
+      name: id
+      in: path
+      required: true
+      description: Score id
+      schema:
+        type: integer
+        format: int64
+
+  responses:
+    BadRequest:
+      description: Invalid request body or parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing, malformed or invalid bearer token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Authenticated but not permitted (requires superuser)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalServerError:
+      description: Unexpected server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+          description: Human-readable error message
+      example:
+        error: not found
+
+    IDResponse:
+      type: object
+      required: [id]
+      properties:
+        id:
+          type: integer
+          format: int64
+      example:
+        id: 1
+
+    PageResponse:
+      type: object
+      required: [data, page, limit, total_rows, total_pages]
+      properties:
+        data:
+          type: array
+          items: {}
+        page:
+          type: integer
+          minimum: 1
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 100
+        total_rows:
+          type: integer
+          minimum: 0
+        total_pages:
+          type: integer
+          minimum: 0
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+        password:
+          type: string
+          format: password
+
+    LoginResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+          description: PASETO bearer token
+        user:
+          $ref: '#/components/schemas/User'
+
+    CreateUserRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 3
+        password:
+          type: string
+          format: password
+          minLength: 6
+        is_superuser:
+          type: boolean
+          default: false
+
+    User:
+      type: object
+      required: [id, username, is_superuser, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        username:
+          type: string
+        is_superuser:
+          type: boolean
+        created_at:
+          type: string
+          description: Creation timestamp `YYYY-MM-DD HH:MM:SS`
+
+    CreatePlayerRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        twitch_url:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+          description: ISO 3166-1 alpha-2 country code (2 letters)
+
+    UpdatePlayerRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          nullable: true
+        twitch_url:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+          description: ISO 3166-1 alpha-2 country code (2 letters)
+
+    Player:
+      type: object
+      required: [id, name, twitch_url, country]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        twitch_url:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+
+    PlayerRef:
+      type: object
+      required: [id, name, twitch_url, country]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        twitch_url:
+          type: string
+          nullable: true
+        country:
+          type: string
+          nullable: true
+
+    CreateSeasonRequest:
+      type: object
+      required: [number]
+      properties:
+        number:
+          type: integer
+          format: int64
+
+    UpdateSeasonRequest:
+      type: object
+      required: [number]
+      properties:
+        number:
+          type: integer
+          format: int64
+          nullable: true
+          description: Must be non-null on update
+
+    Season:
+      type: object
+      required: [id, number]
+      properties:
+        id:
+          type: integer
+          format: int64
+        number:
+          type: integer
+          format: int64
+
+    SeasonRef:
+      type: object
+      required: [id, number]
+      properties:
+        id:
+          type: integer
+          format: int64
+        number:
+          type: integer
+          format: int64
+
+    CreateSquareRequest:
+      type: object
+      required: [name, game_type]
+      properties:
+        name:
+          type: string
+          minLength: 1
+        game_type:
+          $ref: '#/components/schemas/GameType'
+
+    UpdateSquareRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          nullable: true
+        game_type:
+          $ref: '#/components/schemas/GameType'
+
+    Square:
+      type: object
+      required: [id, name, game_type]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        game_type:
+          $ref: '#/components/schemas/GameType'
+
+    SquareRef:
+      type: object
+      required: [id, name, game_type]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        game_type:
+          $ref: '#/components/schemas/GameType'
+
+    GameType:
+      type: string
+      enum: [base_game, dlc]
+      description: Whether the square belongs to the base game or the DLC pool
+
+    CreateMatchRequest:
+      type: object
+      required: [player_one_id, player_two_id, season_id, win_condition]
+      properties:
+        player_one_id:
+          type: integer
+          format: int64
+        player_two_id:
+          type: integer
+          format: int64
+        winner_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: One of the two players, or omitted/null for a draw
+        season_id:
+          type: integer
+          format: int64
+        played_at:
+          type: string
+          nullable: true
+          description: 'Timestamp `YYYY-MM-DD HH:MM:SS`; defaults to now when omitted'
+        win_condition:
+          $ref: '#/components/schemas/WinCondition'
+        duration:
+          type: integer
+          minimum: 0
+          description: Duration in seconds
+
+    UpdateMatchRequest:
+      type: object
+      properties:
+        player_one_id:
+          type: integer
+          format: int64
+          nullable: true
+        player_two_id:
+          type: integer
+          format: int64
+          nullable: true
+        winner_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: One of the two players, or null for a draw
+        season_id:
+          type: integer
+          format: int64
+          nullable: true
+        played_at:
+          type: string
+          nullable: true
+          description: 'Timestamp `YYYY-MM-DD HH:MM:SS`'
+        win_condition:
+          $ref: '#/components/schemas/WinCondition'
+        duration:
+          type: integer
+          minimum: 0
+          nullable: true
+
+    WinCondition:
+      type: string
+      enum: [line, majority]
+
+    Match:
+      type: object
+      required: [id, played_at, win_condition, duration, player_one, player_two, season]
+      properties:
+        id:
+          type: integer
+          format: int64
+        played_at:
+          type: string
+          description: 'Timestamp `YYYY-MM-DD HH:MM:SS`'
+        win_condition:
+          $ref: '#/components/schemas/WinCondition'
+        duration:
+          type: integer
+          description: Duration in seconds
+        player_one:
+          $ref: '#/components/schemas/MatchPlayer'
+        player_two:
+          $ref: '#/components/schemas/MatchPlayer'
+        winner:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/MatchWinner'
+          nullable: true
+        season:
+          $ref: '#/components/schemas/SeasonRef'
+
+    MatchPlayer:
+      type: object
+      required: [id, name, points]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        points:
+          type: integer
+          description: Number of squares scored by this player in the match
+
+    MatchWinner:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+
+    CreateScoreRequest:
+      type: object
+      required: [match_id, player_id, square_id]
+      properties:
+        match_id:
+          type: integer
+          format: int64
+        player_id:
+          type: integer
+          format: int64
+          description: Must participate in the match
+        square_id:
+          type: integer
+          format: int64
+        timestamp:
+          type: integer
+          minimum: 0
+          description: Seconds since the timer started
+
+    UpdateScoreRequest:
+      type: object
+      properties:
+        player_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: Must participate in the match
+        square_id:
+          type: integer
+          format: int64
+          nullable: true
+        timestamp:
+          type: integer
+          minimum: 0
+          nullable: true
+
+    Score:
+      type: object
+      required: [id, match_id, player, square, timestamp]
+      properties:
+        id:
+          type: integer
+          format: int64
+        match_id:
+          type: integer
+          format: int64
+        player:
+          $ref: '#/components/schemas/ScoreRef'
+        square:
+          $ref: '#/components/schemas/ScoreRef'
+        timestamp:
+          type: integer
+          description: Seconds since the timer started
+
+    ScoreRef:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+
+    Overview:
+      type: object
+      required: [total_players, total_seasons, total_matches, total_scores, total_duration_sec, avg_duration_sec, matches_by_condition, matches_by_game_type]
+      properties:
+        total_players:
+          type: integer
+        total_seasons:
+          type: integer
+        total_matches:
+          type: integer
+        total_scores:
+          type: integer
+        total_duration_sec:
+          type: integer
+          format: int64
+        avg_duration_sec:
+          type: number
+          format: double
+        matches_by_condition:
+          type: object
+          additionalProperties:
+            type: integer
+        matches_by_game_type:
+          type: object
+          additionalProperties:
+            type: integer
+
+    Leaderboard:
+      type: object
+      required: [season_id, sort, data]
+      properties:
+        season_id:
+          type: integer
+          format: int64
+          nullable: true
+          description: The season scope requested, or null for all seasons
+        sort:
+          type: string
+          enum: [wins, win_rate, points, matches]
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/LeaderboardEntry'
+
+    LeaderboardEntry:
+      type: object
+      required: [player, matches_played, wins, losses, draws, win_rate, total_points, avg_points_per_match, current_win_streak, best_win_streak]
+      properties:
+        player:
+          $ref: '#/components/schemas/PlayerRef'
+        matches_played:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        draws:
+          type: integer
+        win_rate:
+          type: number
+          format: double
+        total_points:
+          type: integer
+        avg_points_per_match:
+          type: number
+          format: double
+        current_win_streak:
+          type: integer
+        best_win_streak:
+          type: integer
+
+    PlayerStats:
+      type: object
+      required: [player, overall, by_season, by_condition, by_game_type, vs_opponents, top_squares, recent]
+      properties:
+        player:
+          $ref: '#/components/schemas/PlayerRef'
+        overall:
+          $ref: '#/components/schemas/PlayerOverall'
+        by_season:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeasonBreakdown'
+        by_condition:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConditionBreakdown'
+        by_game_type:
+          type: array
+          items:
+            $ref: '#/components/schemas/GameTypeBreakdown'
+        vs_opponents:
+          type: array
+          items:
+            $ref: '#/components/schemas/OpponentBreakdown'
+        top_squares:
+          type: array
+          items:
+            $ref: '#/components/schemas/SquareCount'
+        favorite_square:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/SquareCount'
+          nullable: true
+        recent:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecentMatch'
+
+    PlayerOverall:
+      type: object
+      required: [matches_played, wins, losses, draws, win_rate, total_points, avg_points_per_match, current_win_streak, best_win_streak]
+      properties:
+        matches_played:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        draws:
+          type: integer
+        win_rate:
+          type: number
+          format: double
+        total_points:
+          type: integer
+        avg_points_per_match:
+          type: number
+          format: double
+        current_win_streak:
+          type: integer
+        best_win_streak:
+          type: integer
+
+    SeasonBreakdown:
+      type: object
+      required: [season, matches_played, wins, losses, draws, win_rate, points]
+      properties:
+        season:
+          $ref: '#/components/schemas/SeasonRef'
+        matches_played:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        draws:
+          type: integer
+        win_rate:
+          type: number
+          format: double
+        points:
+          type: integer
+
+    ConditionBreakdown:
+      type: object
+      required: [condition, matches_played, wins, losses]
+      properties:
+        condition:
+          type: string
+          description: Win condition (`line` or `majority`)
+        matches_played:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+
+    GameTypeBreakdown:
+      type: object
+      required: [game_type, matches_played, wins, losses]
+      properties:
+        game_type:
+          $ref: '#/components/schemas/GameType'
+        matches_played:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+
+    OpponentBreakdown:
+      type: object
+      required: [opponent, meetings, wins, losses, draws, points_for, points_against]
+      properties:
+        opponent:
+          $ref: '#/components/schemas/PlayerRef'
+        meetings:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        draws:
+          type: integer
+        points_for:
+          type: integer
+        points_against:
+          type: integer
+
+    SquareCount:
+      type: object
+      required: [square, count]
+      properties:
+        square:
+          $ref: '#/components/schemas/SquareRef'
+        count:
+          type: integer
+
+    RecentMatch:
+      type: object
+      required: [match_id, opponent, result, points_for, points_against, season_number, played_at, win_condition]
+      properties:
+        match_id:
+          type: integer
+          format: int64
+        opponent:
+          $ref: '#/components/schemas/PlayerRef'
+        result:
+          type: string
+          enum: [win, loss, draw]
+        points_for:
+          type: integer
+        points_against:
+          type: integer
+        season_number:
+          type: integer
+          format: int64
+        played_at:
+          type: string
+          description: 'Timestamp `YYYY-MM-DD HH:MM:SS`'
+        win_condition:
+          type: string
+
+    HeadToHead:
+      type: object
+      required: [player_one, player_two, overall, by_season]
+      properties:
+        player_one:
+          $ref: '#/components/schemas/PlayerRef'
+        player_two:
+          $ref: '#/components/schemas/PlayerRef'
+        overall:
+          $ref: '#/components/schemas/H2HTotal'
+        by_season:
+          type: array
+          items:
+            $ref: '#/components/schemas/H2HSeason'
+
+    H2HTotal:
+      type: object
+      required: [meetings, player_one_wins, player_two_wins, draws, player_one_points, player_two_points, avg_duration_sec]
+      properties:
+        meetings:
+          type: integer
+        player_one_wins:
+          type: integer
+        player_two_wins:
+          type: integer
+        draws:
+          type: integer
+        player_one_points:
+          type: integer
+        player_two_points:
+          type: integer
+        avg_duration_sec:
+          type: number
+          format: double
+
+    H2HSeason:
+      type: object
+      required: [season, meetings, player_one_wins, player_two_wins, draws, player_one_points, player_two_points]
+      properties:
+        season:
+          $ref: '#/components/schemas/SeasonRef'
+        meetings:
+          type: integer
+        player_one_wins:
+          type: integer
+        player_two_wins:
+          type: integer
+        draws:
+          type: integer
+        player_one_points:
+          type: integer
+        player_two_points:
+          type: integer
+
+    FavoriteSquare:
+      type: object
+      required: [square, count]
+      properties:
+        player:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/PlayerRef'
+          nullable: true
+          description: Present when scoped to a player
+        season:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/SeasonRef'
+          nullable: true
+          description: Present when scoped to a season
+        square:
+          $ref: '#/components/schemas/SquareRef'
+        count:
+          type: integer
+
+    SeasonStats:
+      type: object
+      required: [season, total_matches, total_scores, players_count, top_players]
+      properties:
+        season:
+          $ref: '#/components/schemas/SeasonRef'
+        total_matches:
+          type: integer
+        total_scores:
+          type: integer
+        players_count:
+          type: integer
+        champion:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/ChampionRef'
+          nullable: true
+        runner_up:
+          type: object
+          allOf:
+            - $ref: '#/components/schemas/ChampionRef'
+          nullable: true
+        top_players:
+          type: array
+          items:
+            $ref: '#/components/schemas/SeasonPlayerEntry'
+
+    ChampionRef:
+      type: object
+      required: [id, name, wins]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        wins:
+          type: integer
+
+    SeasonPlayerEntry:
+      type: object
+      required: [player, matches_played, wins, losses, draws, win_rate, points]
+      properties:
+        player:
+          $ref: '#/components/schemas/PlayerRef'
+        matches_played:
+          type: integer
+        wins:
+          type: integer
+        losses:
+          type: integer
+        draws:
+          type: integer
+        win_rate:
+          type: number
+          format: double
+        points:
+          type: integer
+
+    SquareStats:
+      type: object
+      required: [total_squares, total_completions, most_completed, earliest, least_completed]
+      properties:
+        total_squares:
+          type: integer
+        total_completions:
+          type: integer
+        most_completed:
+          type: array
+          items:
+            $ref: '#/components/schemas/SquareCount'
+        earliest:
+          type: array
+          items:
+            $ref: '#/components/schemas/SquareEarliest'
+        least_completed:
+          type: array
+          items:
+            $ref: '#/components/schemas/SquareCount'
+
+    SquareEarliest:
+      type: object
+      required: [square, count, avg_timestamp_sec, first_count]
+      properties:
+        square:
+          $ref: '#/components/schemas/SquareRef'
+        count:
+          type: integer
+        avg_timestamp_sec:
+          type: number
+          format: double
+        first_count:
+          type: integer
