@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bb"
 	"bb/internal/auth"
 	api "bb/internal/handler"
 	"bb/internal/service"
@@ -8,9 +9,13 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"io/fs"
 	"log"
+	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -102,7 +107,47 @@ func main() {
 	e.GET("/api/v1/stats/seasons", handler.GetSeasonStats)
 	e.GET("/api/v1/stats/squares", handler.GetSquareStats)
 
+	webFS, err := bb.GetWebFS()
+	if err != nil {
+		log.Fatalf("failed to initialize web fs: %v", err)
+	}
+
+	e.GET("/*", spaHandler(webFS))
+
 	if err := e.Start(":1323"); err != nil {
 		e.Logger.Error("failed to start server", "error", err)
+	}
+}
+
+func spaHandler(staticFS fs.FS) echo.HandlerFunc {
+	fileServer := http.FileServer(http.FS(staticFS))
+
+	return func(c *echo.Context) error {
+		reqPath := filepath.Clean(c.Request().URL.Path)
+		reqPath = strings.TrimPrefix(reqPath, "/")
+
+		if strings.HasPrefix(reqPath, "api/") {
+			return echo.ErrNotFound
+		}
+
+		if reqPath != "" {
+			f, err := staticFS.Open(reqPath)
+			if err == nil {
+				stat, err := f.Stat()
+				_ = f.Close()
+
+				if err == nil && !stat.IsDir() {
+					fileServer.ServeHTTP(c.Response(), c.Request())
+					return nil
+				}
+			}
+		}
+
+		indexBytes, err := fs.ReadFile(staticFS, "index.html")
+		if err != nil {
+			return echo.NewHTTPError(http.StatusNotFound, "index.html not found")
+		}
+
+		return c.HTML(http.StatusOK, string(indexBytes))
 	}
 }
