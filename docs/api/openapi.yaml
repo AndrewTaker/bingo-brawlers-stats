@@ -5,17 +5,10 @@ info:
   description: >
     REST API for the Elden Ring Bingo Brawlers league. The app tracks players,
     seasons, bingo squares, matches and per-match scores, and exposes aggregate
-    statistics. The frontend is served by the same Go binary; all `/api/v1/*`
-    routes are JSON.
-
-
-    Authentication uses PASETO bearer tokens issued by `POST /api/v1/auth/login`.
-    By default all `GET`/`HEAD`/`OPTIONS` requests are public (except user
-    management), while all mutations require a valid token. Only superusers may
-    create or list users.
+    statistics.
 servers:
-  - url: http://localhost:1323
-    description: Default local development server
+  - url: /
+    description: Current origin
 tags:
   - name: Auth
     description: Login and token issuance
@@ -931,7 +924,7 @@ components:
     bearerAuth:
       type: http
       scheme: bearer
-      description: "PASETO token issued by POST /api/v1/auth/login. Send as `Authorization: Bearer <token>`."
+      description: "Bearer token issued by POST /api/v1/auth/login. Send as `Authorization: Bearer <token>`."
 
   parameters:
     Page:
@@ -1084,7 +1077,7 @@ components:
       properties:
         token:
           type: string
-          description: PASETO bearer token
+          description: Bearer token
         user:
           $ref: '#/components/schemas/User'
 
