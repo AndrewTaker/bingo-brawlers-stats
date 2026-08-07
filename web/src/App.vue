@@ -1,11 +1,55 @@
-<script setup lang="ts"></script>
+<script setup lang="ts">
+import { watch } from 'vue';
+import { RouterLink, RouterView, useRouter } from 'vue-router';
+import { spoilersOn, toggleSpoilers } from './spoilers';
+import { currentUser, authRequired, clearAuth } from './auth';
+
+const router = useRouter();
+
+watch(authRequired, (required) => {
+	if (required) {
+		router.push('/login');
+		authRequired.value = false;
+	}
+});
+
+function logout() {
+	clearAuth();
+	router.push('/login');
+}
+</script>
 
 <template>
-  <h1>You did it!</h1>
-  <p>
-    Visit <a href="https://vuejs.org/" target="_blank" rel="noopener">vuejs.org</a> to read the
-    documentation
-  </p>
+  <div id="layout">
+    <nav>
+      <RouterLink to="/players">Players</RouterLink> |
+      <RouterLink to="/seasons">Seasons</RouterLink> |
+      <RouterLink to="/squares">Squares</RouterLink> |
+      <RouterLink to="/matches">Matches</RouterLink> |
+      <RouterLink to="/scores">Scores</RouterLink> |
+      <RouterLink to="/stats">Stats</RouterLink>
+      <template v-if="currentUser?.is_superuser">
+        | <RouterLink to="/users">Users</RouterLink>
+      </template>
+      |
+      <RouterLink to="/login">{{ currentUser ? currentUser.username : 'Login' }}</RouterLink>
+      <template v-if="currentUser">
+        | <button type="button" @click="logout">Logout</button>
+      </template>
+      <button type="button" class="spoiler-toggle" @click="toggleSpoilers">
+        {{ spoilersOn ? 'Spoilers: On' : 'Spoilers: Off' }}
+      </button>
+    </nav>
+
+    <main>
+      <!-- The component matching the current route renders here -->
+      <RouterView />
+    </main>
+  </div>
 </template>
 
-<style scoped></style>
+<style scoped>
+.spoiler-toggle {
+	margin-left: 0.75rem;
+}
+</style>

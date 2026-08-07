@@ -1,0 +1,137 @@
+<script setup lang="ts">
+import { onMounted, ref } from 'vue';
+import { matchesApi } from '../api/matches';
+import type { Match } from '../api/types';
+import MatchForm from '../components/MatchForm.vue';
+import Pagination from '../components/Pagination.vue';
+import Spoiler from '../components/Spoiler.vue';
+import { formatClock } from '../components/stats/palette';
+import { isAuthed } from '../auth';
+
+const matches = ref<Match[]>([]);
+const page = ref(1);
+const totalPages = ref(1);
+const loading = ref(false);
+const error = ref<string | null>(null);
+
+const showForm = ref(false);
+const editing = ref<Match | null>(null);
+
+async function load() {
+	loading.value = true;
+	error.value = null;
+	try {
+		const res = await matchesApi.getAll(page.value);
+		matches.value = res.data;
+		totalPages.value = res.total_pages;
+		if (page.value > res.total_pages && res.total_pages > 0) {
+			page.value = res.total_pages;
+			await load();
+			return;
+		}
+	} catch (err: any) {
+		error.value = err.message || 'Failed to load matches';
+	} finally {
+		loading.value = false;
+	}
+}
+
+function onPageChange(p: number) {
+	page.value = p;
+	load();
+}
+
+function openCreate() {
+	editing.value = null;
+	showForm.value = true;
+}
+
+function openEdit(match: Match) {
+	editing.value = match;
+	showForm.value = true;
+}
+
+function closeForm() {
+	showForm.value = false;
+	editing.value = null;
+}
+
+async function onSaved() {
+	closeForm();
+	await load();
+}
+
+async function handleDelete(match: Match) {
+	if (!confirm(`Delete match "${match.player_one.name} vs ${match.player_two.name}"?`)) return;
+	try {
+		await matchesApi.delete(match.id);
+		await load();
+	} catch (err: any) {
+		error.value = err.message || 'Failed to delete match';
+	}
+}
+
+onMounted(load);
+</script>
+
+<template>
+	<div>
+		<h1>Matches</h1>
+		<button v-if="isAuthed()" @click="openCreate">+ New Match</button>
+
+		<MatchForm
+			v-if="showForm"
+			:initial="editing"
+			@saved="onSaved"
+			@cancel="closeForm"
+		/>
+
+		<p v-if="loading && !matches.length">Loading matches...</p>
+		<p v-else-if="error && !matches.length" style="color: red;">{{ error }}</p>
+		<p v-else-if="!loading && !error && !matches.length">No matches found.</p>
+
+		<p v-if="loading && matches.length" style="color: #6b7280; margin: 0.5rem 0;">Loading...</p>
+
+		<table v-if="matches.length" :class="{ 'is-loading': loading }" style="border-collapse: collapse; margin: 0.75rem 0;">
+			<thead>
+				<tr>
+					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">ID</th>
+					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">Season</th>
+					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">Players</th>
+					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">Winner</th>
+					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">Condition</th>
+					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">Duration</th>
+					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">Played At</th>
+					<th v-if="isAuthed()"></th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr v-for="match in matches" :key="match.id">
+					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ match.id }}</td>
+					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">S{{ match.season.number }}</td>
+					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">
+						{{ match.player_one.name }} (<Spoiler width="4ch">{{ match.player_one.points }}</Spoiler>) vs
+						{{ match.player_two.name }} (<Spoiler width="4ch">{{ match.player_two.points }}</Spoiler>)
+					</td>
+					<td style="padding: 0.25rem 0.75rem 0.25rem 0;"><Spoiler width="14ch">{{ match.winner?.name || '—' }}</Spoiler></td>
+					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ match.win_condition === 'line' ? 'Line' : 'Majority' }}</td>
+					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ formatClock(match.duration) }}</td>
+					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ match.played_at }}</td>
+					<td v-if="isAuthed()" style="padding: 0.25rem 0;">
+						<button @click="openEdit(match)">Edit</button>
+						<button @click="handleDelete(match)">Delete</button>
+					</td>
+				</tr>
+			</tbody>
+		</table>
+
+		<Pagination :page="page" :total-pages="totalPages" :disabled="loading" @change="onPageChange" />
+	</div>
+</template>
+
+<style scoped>
+.is-loading {
+	opacity: 0.55;
+	transition: opacity 0.15s;
+}
+</style>
