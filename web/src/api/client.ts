@@ -49,3 +49,15 @@ export async function list<T>(path: string, params?: ListParams): Promise<Page<T
 	const url = qs.size ? `${path}?${qs.toString()}` : path;
 	return request<Page<T>>(url);
 }
+
+export async function listAll<T>(path: string, params?: ListParams, limit = 100): Promise<T[]> {
+	const out: T[] = [];
+	let page = 1;
+	for (;;) {
+		const res = await list<T>(path, { ...params, page, limit });
+		out.push(...res.data);
+		if (res.total_pages === 0 || page >= res.total_pages) break;
+		page++;
+	}
+	return out;
+}

@@ -4,6 +4,8 @@ import { seasonsApi } from '../api/seasons';
 import type { Season } from '../api/types';
 import SeasonForm from '../components/SeasonForm.vue';
 import Pagination from '../components/Pagination.vue';
+import FlashMessage from '../components/FlashMessage.vue';
+import { useFlash } from '../composables/useFlash';
 import { isAuthed } from '../auth';
 
 const seasons = ref<Season[]>([]);
@@ -11,6 +13,7 @@ const page = ref(1);
 const totalPages = ref(1);
 const loading = ref(false);
 const error = ref<string | null>(null);
+const { flash, flashMessage } = useFlash();
 
 const showForm = ref(false);
 const editing = ref<Season | null>(null);
@@ -29,6 +32,7 @@ async function load() {
 		}
 	} catch (err: any) {
 		error.value = err.message || 'Failed to load seasons';
+		flashMessage('error', err.message || 'Failed to load seasons');
 	} finally {
 		loading.value = false;
 	}
@@ -55,7 +59,9 @@ function closeForm() {
 }
 
 async function onSaved() {
+	const wasEditing = !!editing.value;
 	closeForm();
+	flashMessage('success', wasEditing ? 'Season saved' : 'Season created');
 	await load();
 }
 
@@ -63,9 +69,10 @@ async function handleDelete(season: Season) {
 	if (!confirm(`Delete season ${season.number}?`)) return;
 	try {
 		await seasonsApi.delete(season.id);
+		flashMessage('success', 'Season deleted');
 		await load();
 	} catch (err: any) {
-		error.value = err.message || 'Failed to delete season';
+		flashMessage('error', err.message || 'Failed to delete season');
 	}
 }
 
@@ -76,6 +83,8 @@ onMounted(load);
 	<div>
 		<h1>Seasons</h1>
 		<button v-if="isAuthed()" @click="openCreate">+ New Season</button>
+
+		<FlashMessage :flash="flash" />
 
 		<SeasonForm
 			v-if="showForm"

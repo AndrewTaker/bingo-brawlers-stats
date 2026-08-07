@@ -5,6 +5,8 @@ import type { Match } from '../api/types';
 import MatchForm from '../components/MatchForm.vue';
 import Pagination from '../components/Pagination.vue';
 import Spoiler from '../components/Spoiler.vue';
+import FlashMessage from '../components/FlashMessage.vue';
+import { useFlash } from '../composables/useFlash';
 import { formatClock } from '../components/stats/palette';
 import { isAuthed } from '../auth';
 
@@ -13,6 +15,7 @@ const page = ref(1);
 const totalPages = ref(1);
 const loading = ref(false);
 const error = ref<string | null>(null);
+const { flash, flashMessage } = useFlash();
 
 const showForm = ref(false);
 const editing = ref<Match | null>(null);
@@ -31,6 +34,7 @@ async function load() {
 		}
 	} catch (err: any) {
 		error.value = err.message || 'Failed to load matches';
+		flashMessage('error', err.message || 'Failed to load matches');
 	} finally {
 		loading.value = false;
 	}
@@ -57,7 +61,9 @@ function closeForm() {
 }
 
 async function onSaved() {
+	const wasEditing = !!editing.value;
 	closeForm();
+	flashMessage('success', wasEditing ? 'Match saved' : 'Match created');
 	await load();
 }
 
@@ -65,9 +71,10 @@ async function handleDelete(match: Match) {
 	if (!confirm(`Delete match "${match.player_one.name} vs ${match.player_two.name}"?`)) return;
 	try {
 		await matchesApi.delete(match.id);
+		flashMessage('success', 'Match deleted');
 		await load();
 	} catch (err: any) {
-		error.value = err.message || 'Failed to delete match';
+		flashMessage('error', err.message || 'Failed to delete match');
 	}
 }
 
@@ -78,6 +85,8 @@ onMounted(load);
 	<div>
 		<h1>Matches</h1>
 		<button v-if="isAuthed()" @click="openCreate">+ New Match</button>
+
+		<FlashMessage :flash="flash" />
 
 		<MatchForm
 			v-if="showForm"

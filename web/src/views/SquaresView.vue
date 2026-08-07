@@ -4,6 +4,8 @@ import { squaresApi } from '../api/squares';
 import type { Square } from '../api/types';
 import SquareForm from '../components/SquareForm.vue';
 import Pagination from '../components/Pagination.vue';
+import FlashMessage from '../components/FlashMessage.vue';
+import { useFlash } from '../composables/useFlash';
 import { isAuthed } from '../auth';
 
 const squares = ref<Square[]>([]);
@@ -11,6 +13,7 @@ const page = ref(1);
 const totalPages = ref(1);
 const loading = ref(false);
 const error = ref<string | null>(null);
+const { flash, flashMessage } = useFlash();
 
 const showForm = ref(false);
 const editing = ref<Square | null>(null);
@@ -29,6 +32,7 @@ async function load() {
 		}
 	} catch (err: any) {
 		error.value = err.message || 'Failed to load squares';
+		flashMessage('error', err.message || 'Failed to load squares');
 	} finally {
 		loading.value = false;
 	}
@@ -55,7 +59,9 @@ function closeForm() {
 }
 
 async function onSaved() {
+	const wasEditing = !!editing.value;
 	closeForm();
+	flashMessage('success', wasEditing ? 'Square saved' : 'Square created');
 	await load();
 }
 
@@ -63,9 +69,10 @@ async function handleDelete(square: Square) {
 	if (!confirm(`Delete square "${square.name}"?`)) return;
 	try {
 		await squaresApi.delete(square.id);
+		flashMessage('success', 'Square deleted');
 		await load();
 	} catch (err: any) {
-		error.value = err.message || 'Failed to delete square';
+		flashMessage('error', err.message || 'Failed to delete square');
 	}
 }
 
@@ -76,6 +83,8 @@ onMounted(load);
 	<div>
 		<h1>Squares</h1>
 		<button v-if="isAuthed()" @click="openCreate">+ New Square</button>
+
+		<FlashMessage :flash="flash" />
 
 		<SquareForm
 			v-if="showForm"

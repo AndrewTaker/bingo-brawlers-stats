@@ -4,6 +4,8 @@ import { scoresApi } from '../api/scores';
 import type { Score } from '../api/types';
 import ScoreForm from '../components/ScoreForm.vue';
 import Pagination from '../components/Pagination.vue';
+import FlashMessage from '../components/FlashMessage.vue';
+import { useFlash } from '../composables/useFlash';
 import { isAuthed } from '../auth';
 
 const scores = ref<Score[]>([]);
@@ -11,6 +13,7 @@ const page = ref(1);
 const totalPages = ref(1);
 const loading = ref(false);
 const error = ref<string | null>(null);
+const { flash, flashMessage } = useFlash();
 
 const showForm = ref(false);
 const editing = ref<Score | null>(null);
@@ -29,6 +32,7 @@ async function load() {
 		}
 	} catch (err: any) {
 		error.value = err.message || 'Failed to load scores';
+		flashMessage('error', err.message || 'Failed to load scores');
 	} finally {
 		loading.value = false;
 	}
@@ -55,7 +59,9 @@ function closeForm() {
 }
 
 async function onSaved() {
+	const wasEditing = !!editing.value;
 	closeForm();
+	flashMessage('success', wasEditing ? 'Score saved' : 'Score created');
 	await load();
 }
 
@@ -63,9 +69,10 @@ async function handleDelete(score: Score) {
 	if (!confirm(`Delete score "${score.player.name}" → "${score.square.name}"?`)) return;
 	try {
 		await scoresApi.delete(score.id);
+		flashMessage('success', 'Score deleted');
 		await load();
 	} catch (err: any) {
-		error.value = err.message || 'Failed to delete score';
+		flashMessage('error', err.message || 'Failed to delete score');
 	}
 }
 
@@ -76,6 +83,8 @@ onMounted(load);
 	<div>
 		<h1>Scores</h1>
 		<button v-if="isAuthed()" @click="openCreate">+ New Score</button>
+
+		<FlashMessage :flash="flash" />
 
 		<ScoreForm
 			v-if="showForm"

@@ -2,11 +2,14 @@
 import { onMounted, ref } from 'vue';
 import { usersApi, type CreateUserPayload } from '../api/auth';
 import type { User } from '../api/types';
+import FlashMessage from '../components/FlashMessage.vue';
+import { useFlash } from '../composables/useFlash';
 import { isSuperuser } from '../auth';
 
 const users = ref<User[]>([]);
 const loading = ref(false);
 const error = ref<string | null>(null);
+const { flash, flashMessage } = useFlash();
 
 const username = ref('');
 const password = ref('');
@@ -21,6 +24,7 @@ async function load() {
 		users.value = res.data;
 	} catch (err: any) {
 		error.value = err.message || 'Failed to load users';
+		flashMessage('error', err.message || 'Failed to load users');
 	} finally {
 		loading.value = false;
 	}
@@ -36,9 +40,11 @@ async function createUser() {
 		username.value = '';
 		password.value = '';
 		isSuper.value = false;
+		flashMessage('success', 'User created');
 		await load();
 	} catch (err: any) {
 		error.value = err.message || 'Failed to create user';
+		flashMessage('error', err.message || 'Failed to create user');
 	} finally {
 		saving.value = false;
 	}
@@ -50,6 +56,8 @@ onMounted(load);
 <template>
 	<div style="max-width: 40rem;">
 		<h1>Users</h1>
+
+		<FlashMessage :flash="flash" />
 
 		<p v-if="!isSuperuser()" style="color: red;">Only superusers can manage users.</p>
 

@@ -4,6 +4,8 @@ import { playersApi } from '../api/players';
 import type { Player } from '../api/types';
 import PlayerForm from '../components/PlayerForm.vue';
 import Pagination from '../components/Pagination.vue';
+import FlashMessage from '../components/FlashMessage.vue';
+import { useFlash } from '../composables/useFlash';
 import { isAuthed } from '../auth';
 
 const players = ref<Player[]>([]);
@@ -11,6 +13,7 @@ const page = ref(1);
 const totalPages = ref(1);
 const loading = ref(false);
 const error = ref<string | null>(null);
+const { flash, flashMessage } = useFlash();
 
 const showForm = ref(false);
 const editing = ref<Player | null>(null);
@@ -29,6 +32,7 @@ async function load() {
 		}
 	} catch (err: any) {
 		error.value = err.message || 'Failed to load players';
+		flashMessage('error', err.message || 'Failed to load players');
 	} finally {
 		loading.value = false;
 	}
@@ -55,7 +59,9 @@ function closeForm() {
 }
 
 async function onSaved() {
+	const wasEditing = !!editing.value;
 	closeForm();
+	flashMessage('success', wasEditing ? 'Player saved' : 'Player created');
 	await load();
 }
 
@@ -63,9 +69,10 @@ async function handleDelete(player: Player) {
 	if (!confirm(`Delete player "${player.name}"?`)) return;
 	try {
 		await playersApi.delete(player.id);
+		flashMessage('success', 'Player deleted');
 		await load();
 	} catch (err: any) {
-		error.value = err.message || 'Failed to delete player';
+		flashMessage('error', err.message || 'Failed to delete player');
 	}
 }
 
@@ -76,6 +83,8 @@ onMounted(load);
 	<div>
 		<h1>Players</h1>
 		<button v-if="isAuthed()" @click="openCreate">+ New Player</button>
+
+		<FlashMessage :flash="flash" />
 
 		<PlayerForm
 			v-if="showForm"
