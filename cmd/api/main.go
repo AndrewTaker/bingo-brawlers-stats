@@ -11,11 +11,14 @@ import (
 	"encoding/hex"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -62,6 +65,11 @@ func main() {
 		}
 	}
 
+	bindAddr := os.Getenv("BB_BIND_ADDR")
+	if bindAddr == "" {
+		bindAddr = "127.0.0.1"
+	}
+
 	authManager := auth.NewManager(secret, time.Duration(ttlHours)*time.Hour)
 	handler := api.NewHandler(service, authManager)
 
@@ -73,6 +81,7 @@ func main() {
 
 	e := echo.New()
 	e.Logger = logger
+	e.IPExtractor = echo.ExtractIPFromXFFHeader(echo.TrustLoopback(true))
 	e.Use(middleware.RequestIDWithConfig(middleware.RequestIDConfig{
 		RequestIDHandler: func(c *echo.Context, id string) {
 			c.SetLogger(c.Logger().With(slog.String("request_id", id)))
@@ -122,9 +131,25 @@ func main() {
 		},
 	}))
 	e.Use(middleware.Recover())
+	e.Use(middleware.SecureWithConfig(middleware.SecureConfig{
+		XSSProtection:         "1; mode=block",
+		ContentTypeNosniff:    "nosniff",
+		XFrameOptions:         "SAMEORIGIN",
+		HSTSMaxAge:            31536000,
+		HSTSExcludeSubdomains: true,
+		ReferrerPolicy:        "strict-origin-when-cross-origin",
+		ContentSecurityPolicy: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'",
+	}))
+	e.Use(middleware.BodyLimit(1 << 20))
 	e.Use(handler.AuthMiddleware)
 
-	e.POST("/api/v1/auth/login", handler.Login)
+	loginLimiter := middleware.NewRateLimiterMemoryStoreWithConfig(middleware.RateLimiterMemoryStoreConfig{
+		Rate:      1,
+		Burst:     5,
+		ExpiresIn: 3 * time.Minute,
+	})
+
+	e.POST("/api/v1/auth/login", handler.Login, middleware.RateLimiter(loginLimiter))
 	e.POST("/api/v1/users", handler.CreateUser)
 	e.GET("/api/v1/users", handler.GetAllUsers)
 	e.GET("/api/v1/users/me", handler.GetMe)
@@ -183,9 +208,22 @@ func main() {
 		port = "1323"
 	}
 
-	slog.Info("server started", "port", port, "db_path", dbPath)
+	slog.Info("server started", "addr", bindAddr, "port", port, "db_path", dbPath)
 
-	if err := e.Start(":" + port); err != nil {
+	serveCtx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer cancel()
+
+	if err := (echo.StartConfig{
+		Address:    net.JoinHostPort(bindAddr, port),
+		HideBanner: true,
+		BeforeServeFunc: func(s *http.Server) error {
+			s.ReadHeaderTimeout = 5 * time.Second
+			s.ReadTimeout = 10 * time.Second
+			s.WriteTimeout = 60 * time.Second
+			s.IdleTimeout = 60 * time.Second
+			return nil
+		},
+	}).Start(serveCtx, e); err != nil {
 		e.Logger.Error("failed to start server", "error", err)
 	}
 }
@@ -218,20 +256,12 @@ func serveSwaggerUI(c *echo.Context) error {
 	<meta charset="UTF-8">
 	<meta name="viewport" content="width=device-width, initial-scale=1.0">
 	<title>Bingo Brawlers API — Docs</title>
-	<link rel="stylesheet" href="https://unpkg.com/swagger-ui-dist@5/swagger-ui.css" />
+	<link rel="stylesheet" href="/swagger/swagger-ui.css" />
 </head>
 <body>
 	<div id="swagger-ui"></div>
-	<script src="https://unpkg.com/swagger-ui-dist@5/swagger-ui-bundle.js"></script>
-	<script>
-		window.onload = function () {
-			window.ui = SwaggerUIBundle({
-				url: '/api/v1/spec',
-				dom_id: '#swagger-ui',
-				deepLinking: true,
-			});
-		};
-	</script>
+	<script src="/swagger/swagger-ui-bundle.js"></script>
+	<script src="/swagger/swagger-init.js"></script>
 </body>
 </html>`
 	return c.HTML(http.StatusOK, page)
