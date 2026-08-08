@@ -5,13 +5,14 @@ import { scoresApi, type CreateScorePayload } from '../api/scores';
 import { squaresApi } from '../api/squares';
 import type { Match, Player, Score, Square } from '../api/types';
 import Field from './Field.vue';
-import SearchSelect from './SearchSelect.vue';
-import { formatClock, parseClockStrict } from './stats/palette';
+import SearchSelect, { type SearchOption } from './SearchSelect.vue';
+import { formatClock, gameTypeLabel, parseClockStrict } from './stats/palette';
 
 const props = defineProps<{ initial?: Score | null }>();
 
 const emit = defineEmits<{
 	(e: 'saved'): void;
+	(e: 'saved-continue'): void;
 	(e: 'cancel'): void;
 }>();
 
@@ -103,40 +104,48 @@ async function loadOptions() {
 onMounted(loadOptions);
 
 function matchLabel(m: Match): string {
-	return `${m.player_one.name} vs ${m.player_two.name} (S${m.season.number})`;
+	return `${m.player_one.name} vs ${m.player_two.name} (S${m.season.number}) — ${gameTypeLabel(m.game_type)}`;
 }
 
 const matchOptions = computed(() =>
 	matches.value.map((m) => ({ id: m.id, label: matchLabel(m) })),
 );
 
-const squareOptions = computed(() =>
-	squares.value.map((s) => ({
-		id: s.id,
-		label: s.game_type === 'dlc' ? `${s.name} (DLC)` : s.name,
-	})),
+const selectedMatch = computed(() =>
+	matches.value.find((m) => m.id === matchId.value),
 );
 
-async function submit() {
+const squareOptions = computed<SearchOption[]>(() =>
+	squares.value
+		.filter((s) => !selectedMatch.value || s.game_type === selectedMatch.value.game_type)
+		.map((s) => ({
+			id: s.id,
+			label: s.name,
+			badge: gameTypeLabel(s.game_type),
+			badgeTone: s.game_type === 'dlc' ? 'dlc' : 'base',
+		})),
+);
+
+async function save(): Promise<boolean> {
 	error.value = null;
 
 	if (!matchId.value) {
 		error.value = 'Select a match';
-		return;
+		return false;
 	}
 	if (!playerId.value) {
 		error.value = 'Select a player';
-		return;
+		return false;
 	}
 	if (!squareId.value) {
 		error.value = 'Select a square';
-		return;
+		return false;
 	}
 
 	const timestamp = timestampInput.value.trim() ? parseClockStrict(timestampInput.value) : 0;
 	if (timestamp === null) {
 		error.value = 'Timestamp must be HH:MM:SS (e.g. 01:02:54)';
-		return;
+		return false;
 	}
 
 	const payload: CreateScorePayload = {
@@ -153,12 +162,25 @@ async function submit() {
 		} else {
 			await scoresApi.create(payload);
 		}
-		emit('saved');
+		return true;
 	} catch (err: any) {
 		error.value = err.message || 'Failed to save score';
+		return false;
 	} finally {
 		loading.value = false;
 	}
+}
+
+async function submit() {
+	if (await save()) emit('saved');
+}
+
+async function submitAndContinue() {
+	if (!(await save())) return;
+	playerId.value = 0;
+	squareId.value = 0;
+	timestampInput.value = '';
+	emit('saved-continue');
 }
 </script>
 
@@ -183,6 +205,7 @@ async function submit() {
 		<p v-if="error" style="color: red;">{{ error }}</p>
 		<div>
 			<button type="submit" :disabled="loading">{{ loading ? 'Saving...' : 'Save' }}</button>
+			<button v-if="!initial" type="button" :disabled="loading" @click="submitAndContinue">Save &amp; Add Another</button>
 			<button type="button" :disabled="loading" @click="emit('cancel')">Cancel</button>
 		</div>
 	</form>

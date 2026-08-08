@@ -74,6 +74,11 @@ async function onSaved() {
 	await load();
 }
 
+async function onSavedContinue() {
+	flashMessage('success', 'Score created');
+	await load();
+}
+
 async function handleDelete(score: Score) {
 	if (!confirm(`Delete score "${score.player.name}" → "${score.square.name}"?`)) return;
 	try {
@@ -99,6 +104,7 @@ onMounted(load);
 			v-if="showForm"
 			:initial="editing"
 			@saved="onSaved"
+			@saved-continue="onSavedContinue"
 			@cancel="closeForm"
 		/>
 

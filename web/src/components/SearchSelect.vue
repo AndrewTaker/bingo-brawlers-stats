@@ -4,6 +4,8 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 export interface SearchOption {
 	id: number;
 	label: string;
+	badge?: string;
+	badgeTone?: 'base' | 'dlc';
 }
 
 const props = withDefaults(
@@ -181,7 +183,8 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onClickOutside))
 				:aria-selected="i === highlightIndex"
 				@mousedown.prevent="select(opt.id)"
 			>
-				{{ opt.label }}
+				<span class="opt-label">{{ opt.label }}</span>
+				<span v-if="opt.badge" class="opt-badge" :class="opt.badgeTone ? `tone-${opt.badgeTone}` : ''">{{ opt.badge }}</span>
 			</li>
 			<li v-if="!filtered.length" class="no-matches" role="option" aria-disabled="true">No matches</li>
 		</ul>
@@ -238,11 +241,46 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onClickOutside))
 }
 
 .dropdown li {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
 	padding: 0.3rem 0.5rem;
 	cursor: pointer;
 	white-space: nowrap;
 	overflow: hidden;
 	text-overflow: ellipsis;
+}
+
+.opt-label {
+	flex: 1;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.opt-badge {
+	flex-shrink: 0;
+	font-size: 0.68rem;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	padding: 0.05rem 0.35rem;
+	border-radius: 3px;
+}
+
+.opt-badge.tone-base {
+	background: rgba(102, 187, 106, 0.18);
+	color: #3a7d3d;
+}
+
+.opt-badge.tone-dlc {
+	background: rgba(171, 71, 188, 0.18);
+	color: #8e2f9e;
+}
+
+.dropdown li.highlighted .opt-badge {
+	background: rgba(255, 255, 255, 0.25);
+	color: #fff;
 }
 
 .dropdown li.highlighted {

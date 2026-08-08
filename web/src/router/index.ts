@@ -4,6 +4,7 @@ import PlayerProfileView from "../views/PlayerProfileView.vue"
 import SeasonsView from "../views/SeasonsView.vue"
 import SquaresView from "../views/SquaresView.vue"
 import MatchesView from "../views/MatchesView.vue"
+import MatchDetailView from "../views/MatchDetailView.vue"
 import ScoresView from "../views/ScoresView.vue"
 import StatsView from "../views/StatsView.vue"
 import LoginView from "../views/LoginView.vue"
@@ -39,6 +40,11 @@ const routes = [
 		path: '/matches',
 		name: 'matches',
 		component: MatchesView,
+	},
+	{
+		path: '/matches/:id',
+		name: 'match-detail',
+		component: MatchDetailView,
 	},
 	{
 		path: '/scores',

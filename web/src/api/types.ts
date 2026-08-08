@@ -44,6 +44,7 @@ export interface Match {
 	id: number;
 	played_at: string;
 	win_condition: 'line' | 'majority';
+	game_type: 'base_game' | 'dlc';
 	duration: number;
 	player_one: MatchPlayerRef;
 	player_two: MatchPlayerRef;

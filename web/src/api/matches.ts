@@ -8,6 +8,7 @@ export interface CreateMatchPayload {
 	season_id: number;
 	played_at?: string | null;
 	win_condition: 'line' | 'majority';
+	game_type: 'base_game' | 'dlc';
 	duration: number;
 }
 
@@ -18,6 +19,7 @@ export interface UpdateMatchPayload {
 	season_id?: number;
 	played_at?: string | null;
 	win_condition?: 'line' | 'majority';
+	game_type?: 'base_game' | 'dlc';
 	duration?: number;
 }
 

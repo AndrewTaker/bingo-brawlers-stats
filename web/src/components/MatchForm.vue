@@ -23,6 +23,7 @@ const playerOneId = ref<number | null>(0);
 const playerTwoId = ref<number | null>(0);
 const winnerId = ref<number>(0);
 const winCondition = ref<'line' | 'majority'>('line');
+const gameType = ref<'base_game' | 'dlc'>('base_game');
 const durationInput = ref('');
 const playedAt = ref('');
 
@@ -38,6 +39,7 @@ watch(
 			playerTwoId.value = m.player_two.id;
 			winnerId.value = m.winner?.id ?? 0;
 			winCondition.value = m.win_condition;
+			gameType.value = m.game_type;
 			durationInput.value = m.duration ? formatClock(m.duration) : '';
 			playedAt.value = m.played_at;
 		}
@@ -112,6 +114,7 @@ async function submit() {
 		season_id: seasonId.value,
 		played_at: playedAt.value.trim() || null,
 		win_condition: winCondition.value,
+		game_type: gameType.value,
 		duration,
 	};
 
@@ -159,11 +162,17 @@ async function submit() {
 				<option value="majority">Majority</option>
 			</select>
 		</Field>
+		<Field label="Game Type" required>
+			<select v-model="gameType" :disabled="loading">
+				<option value="base_game">Base Game</option>
+				<option value="dlc">DLC</option>
+			</select>
+		</Field>
 		<Field label="Duration (HH:MM:SS)">
 			<input v-model="durationInput" type="text" placeholder="01:02:54" pattern="\d{2}:\d{2}:\d{2}" maxlength="8" inputmode="numeric" :disabled="loading" />
 		</Field>
-		<Field label="Played At (YYYY-MM-DD HH:MM:SS)">
-			<input v-model="playedAt" type="text" placeholder="2026-01-10 18:00:00" :disabled="loading" />
+		<Field label="Played At (YYYY-MM-DD)">
+			<input v-model="playedAt" type="date" :disabled="loading" />
 		</Field>
 		<p v-if="error" style="color: red;">{{ error }}</p>
 		<div>

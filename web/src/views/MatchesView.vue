@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue';
+import { RouterLink } from 'vue-router';
 import { matchesApi } from '../api/matches';
 import type { Match } from '../api/types';
 import MatchForm from '../components/MatchForm.vue';
@@ -8,7 +9,7 @@ import Spoiler from '../components/Spoiler.vue';
 import FlashMessage from '../components/FlashMessage.vue';
 import { useFlash } from '../composables/useFlash';
 import { useTableSearch } from '../composables/useTableSearch';
-import { formatClock } from '../components/stats/palette';
+import { formatClock, gameTypeLabel } from '../components/stats/palette';
 import { isAuthed } from '../auth';
 
 const matches = ref<Match[]>([]);
@@ -22,7 +23,7 @@ const { query, results, loading: searchLoading, error: searchError, total, searc
 	matches,
 	loading,
 	() => matchesApi.listAll(),
-	(m, q) => `${m.player_one.name} ${m.player_two.name} s${m.season.number} season ${m.season.number}`.toLowerCase().includes(q),
+	(m, q) => `${m.player_one.name} ${m.player_two.name} s${m.season.number} season ${m.season.number} ${m.game_type}`.toLowerCase().includes(q),
 );
 
 const showForm = ref(false);
@@ -124,6 +125,7 @@ onMounted(load);
 					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">Players</th>
 					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">Winner</th>
 					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">Condition</th>
+					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">Type</th>
 					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">Duration</th>
 					<th style="text-align: left; padding: 0.25rem 0.75rem 0.25rem 0;">Played At</th>
 					<th v-if="isAuthed()"></th>
@@ -134,11 +136,14 @@ onMounted(load);
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ match.id }}</td>
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">S{{ match.season.number }}</td>
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">
-						{{ match.player_one.name }} (<Spoiler width="4ch">{{ match.player_one.points }}</Spoiler>) vs
-						{{ match.player_two.name }} (<Spoiler width="4ch">{{ match.player_two.points }}</Spoiler>)
+						<RouterLink :to="`/matches/${match.id}`" class="match-link">
+							{{ match.player_one.name }} (<Spoiler width="4ch">{{ match.player_one.points }}</Spoiler>) vs
+							{{ match.player_two.name }} (<Spoiler width="4ch">{{ match.player_two.points }}</Spoiler>)
+						</RouterLink>
 					</td>
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;"><Spoiler width="14ch">{{ match.winner?.name || '—' }}</Spoiler></td>
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ match.win_condition === 'line' ? 'Line' : 'Majority' }}</td>
+					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ gameTypeLabel(match.game_type) }}</td>
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ formatClock(match.duration) }}</td>
 					<td style="padding: 0.25rem 0.75rem 0.25rem 0;">{{ match.played_at }}</td>
 					<td v-if="isAuthed()" style="padding: 0.25rem 0;">
@@ -154,6 +159,13 @@ onMounted(load);
 </template>
 
 <style scoped>
+.match-link {
+	text-decoration: none;
+	color: inherit;
+}
+.match-link:hover {
+	text-decoration: underline;
+}
 .is-loading {
 	opacity: 0.55;
 	transition: opacity 0.15s;

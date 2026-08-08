@@ -88,6 +88,7 @@ const barOptions: ChartOptions<'bar'> = {
 const lastMatches = computed(() => (props.data?.recent ?? []).slice(0, 5));
 
 function formatDate(value: string): string {
+	if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
 	const d = new Date(value);
 	if (Number.isNaN(d.getTime())) return value;
 	return d.toLocaleDateString();
