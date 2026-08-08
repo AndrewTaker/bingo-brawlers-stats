@@ -1264,7 +1264,7 @@ components:
 
     CreateMatchRequest:
       type: object
-      required: [player_one_id, player_two_id, season_id, win_condition]
+      required: [player_one_id, player_two_id, season_id, win_condition, game_type]
       properties:
         player_one_id:
           type: integer
@@ -1286,6 +1286,8 @@ components:
           description: 'Date `YYYY-MM-DD`; defaults to today when omitted'
         win_condition:
           $ref: '#/components/schemas/WinCondition'
+        game_type:
+          $ref: '#/components/schemas/GameType'
         duration:
           type: integer
           minimum: 0
@@ -1317,6 +1319,8 @@ components:
           description: 'Date `YYYY-MM-DD`'
         win_condition:
           $ref: '#/components/schemas/WinCondition'
+        game_type:
+          $ref: '#/components/schemas/GameType'
         duration:
           type: integer
           minimum: 0
@@ -1328,7 +1332,7 @@ components:
 
     Match:
       type: object
-      required: [id, played_at, win_condition, duration, player_one, player_two, season]
+      required: [id, played_at, win_condition, game_type, duration, player_one, player_two, season]
       properties:
         id:
           type: integer
@@ -1338,6 +1342,8 @@ components:
           description: 'Date `YYYY-MM-DD`'
         win_condition:
           $ref: '#/components/schemas/WinCondition'
+        game_type:
+          $ref: '#/components/schemas/GameType'
         duration:
           type: integer
           description: Duration in seconds
