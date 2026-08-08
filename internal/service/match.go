@@ -20,6 +20,7 @@ type CreateMatchParams struct {
 	SeasonID     int64
 	PlayedAt     *string
 	WinCondition string
+	GameType     string
 	Duration     int
 }
 
@@ -28,9 +29,11 @@ type UpdateMatchParams struct {
 	PlayerOneID  *int64
 	PlayerTwoID  *int64
 	WinnerID     *int64
+	WinnerSet    bool
 	SeasonID     *int64
 	PlayedAt     *string
 	WinCondition *string
+	GameType     *string
 	Duration     *int
 }
 
@@ -71,6 +74,10 @@ func (s *Service) CreateMatch(ctx context.Context, p CreateMatchParams) (int64, 
 	if !validWinConditions[winCondition] {
 		return 0, errors.New("win condition must be 'line' or 'majority'")
 	}
+	gameType := strings.TrimSpace(p.GameType)
+	if !validGameTypes[gameType] {
+		return 0, errors.New("game type must be 'base_game' or 'dlc'")
+	}
 	if p.Duration < 0 {
 		return 0, errors.New("duration cannot be negative")
 	}
@@ -91,6 +98,7 @@ func (s *Service) CreateMatch(ctx context.Context, p CreateMatchParams) (int64, 
 		SeasonID:     p.SeasonID,
 		PlayedAt:     playedAt,
 		WinCondition: winCondition,
+		GameType:     gameType,
 		Duration:     p.Duration,
 	})
 	if err != nil {
@@ -177,6 +185,13 @@ func (s *Service) UpdateMatch(ctx context.Context, p UpdateMatchParams) (*store.
 		}
 		p.WinCondition = &winCondition
 	}
+	if p.GameType != nil {
+		gameType := strings.TrimSpace(*p.GameType)
+		if !validGameTypes[gameType] {
+			return nil, errors.New("game type must be 'base_game' or 'dlc'")
+		}
+		p.GameType = &gameType
+	}
 	if p.Duration != nil && *p.Duration < 0 {
 		return nil, errors.New("duration cannot be negative")
 	}
@@ -191,9 +206,11 @@ func (s *Service) UpdateMatch(ctx context.Context, p UpdateMatchParams) (*store.
 		PlayerOneID:  p.PlayerOneID,
 		PlayerTwoID:  p.PlayerTwoID,
 		WinnerID:     p.WinnerID,
+		WinnerSet:    p.WinnerSet,
 		SeasonID:     p.SeasonID,
 		PlayedAt:     playedAt,
 		WinCondition: p.WinCondition,
+		GameType:     p.GameType,
 		Duration:     p.Duration,
 	})
 	if err != nil {

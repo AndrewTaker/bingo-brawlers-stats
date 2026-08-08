@@ -19,6 +19,7 @@ type Match struct {
 	SeasonID        int64
 	PlayedAt        time.Time
 	WinCondition    string
+	GameType        string
 	Duration        int
 }
 
@@ -42,6 +43,7 @@ type MatchJoin struct {
 	Season       MatchSeason
 	PlayedAt     time.Time
 	WinCondition string
+	GameType     string
 	Duration     int
 }
 
@@ -52,6 +54,7 @@ type CreateMatchParams struct {
 	SeasonID     int64
 	PlayedAt     *time.Time
 	WinCondition string
+	GameType     string
 	Duration     int
 }
 
@@ -60,9 +63,11 @@ type UpdateMatchParams struct {
 	PlayerOneID  *int64
 	PlayerTwoID  *int64
 	WinnerID     *int64
+	WinnerSet    bool
 	SeasonID     *int64
 	PlayedAt     *time.Time
 	WinCondition *string
+	GameType     *string
 	Duration     *int
 }
 
@@ -73,7 +78,7 @@ SELECT
 	p2.id, p2.name, m.player_two_points,
 	m.winner_id, COALESCE(w.name, ''),
 	s.id, s.number,
-	m.played_at, m.win_condition, m.duration
+	m.played_at, m.win_condition, m.game_type, m.duration
 FROM match m
 JOIN player p1 ON m.player_one_id = p1.id
 JOIN player p2 ON m.player_two_id = p2.id
@@ -82,7 +87,7 @@ JOIN season s ON m.season_id = s.id
 `
 
 func scanMatchJoin(row interface{ Scan(...any) error }, m *MatchJoin) error {
-	var winnerID int64
+	var winnerID sql.NullInt64
 	var winnerName string
 	var playedAt sql.NullTime
 
@@ -92,7 +97,7 @@ func scanMatchJoin(row interface{ Scan(...any) error }, m *MatchJoin) error {
 		&m.PlayerTwo.ID, &m.PlayerTwo.Name, &m.PlayerTwo.Points,
 		&winnerID, &winnerName,
 		&m.Season.ID, &m.Season.Number,
-		&playedAt, &m.WinCondition, &m.Duration,
+		&playedAt, &m.WinCondition, &m.GameType, &m.Duration,
 	)
 	if err != nil {
 		return err
@@ -100,8 +105,8 @@ func scanMatchJoin(row interface{ Scan(...any) error }, m *MatchJoin) error {
 
 	m.PlayedAt = playedAt.Time
 
-	if winnerID != 0 {
-		m.WinnerID = &winnerID
+	if winnerID.Valid {
+		m.WinnerID = &winnerID.Int64
 		m.WinnerName = &winnerName
 	}
 
@@ -160,8 +165,8 @@ func (s *Store) GetMatch(ctx context.Context, id int64) (*MatchJoin, error) {
 
 func (s *Store) CreateMatch(ctx context.Context, p CreateMatchParams) (int64, error) {
 	query := `
-	INSERT INTO match (player_one_id, player_two_id, winner_id, season_id, played_at, win_condition, duration)
-	VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id
+	INSERT INTO match (player_one_id, player_two_id, winner_id, season_id, played_at, win_condition, game_type, duration)
+	VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
 	`
 
 	var id int64
@@ -172,6 +177,7 @@ func (s *Store) CreateMatch(ctx context.Context, p CreateMatchParams) (int64, er
 		p.SeasonID,
 		p.PlayedAt.Format("2006-01-02"),
 		p.WinCondition,
+		p.GameType,
 		p.Duration,
 	).Scan(&id)
 	if err != nil {
@@ -193,9 +199,13 @@ func (s *Store) UpdateMatch(ctx context.Context, p UpdateMatchParams) error {
 		setClauses = append(setClauses, "player_two_id = ?")
 		args = append(args, *p.PlayerTwoID)
 	}
-	if p.WinnerID != nil {
+	if p.WinnerSet {
 		setClauses = append(setClauses, "winner_id = ?")
-		args = append(args, *p.WinnerID)
+		if p.WinnerID != nil {
+			args = append(args, *p.WinnerID)
+		} else {
+			args = append(args, nil)
+		}
 	}
 	if p.SeasonID != nil {
 		setClauses = append(setClauses, "season_id = ?")
@@ -208,6 +218,10 @@ func (s *Store) UpdateMatch(ctx context.Context, p UpdateMatchParams) error {
 	if p.WinCondition != nil {
 		setClauses = append(setClauses, "win_condition = ?")
 		args = append(args, *p.WinCondition)
+	}
+	if p.GameType != nil {
+		setClauses = append(setClauses, "game_type = ?")
+		args = append(args, *p.GameType)
 	}
 	if p.Duration != nil {
 		setClauses = append(setClauses, "duration = ?")

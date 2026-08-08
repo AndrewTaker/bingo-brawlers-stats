@@ -77,6 +77,7 @@ func (s *Store) initSchema(ctx context.Context) error {
 		season_id INTEGER NOT NULL,
 		played_at DATE DEFAULT CURRENT_DATE,
 		win_condition TEXT CHECK (win_condition in ('line', 'majority')),
+		game_type TEXT NOT NULL CHECK (game_type in ('base_game', 'dlc')),
 		duration INTEGER DEFAULT 0,
 
 		FOREIGN KEY (player_one_id) REFERENCES player(id) ON DELETE CASCADE,
