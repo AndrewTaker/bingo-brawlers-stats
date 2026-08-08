@@ -310,8 +310,6 @@ func (s *Service) GetOverview(ctx context.Context) (OverviewStats, error) {
 		return OverviewStats{}, err
 	}
 
-	scoresByMatch := groupScores(data.scores)
-
 	var totalDuration int64
 	byCondition := make(map[string]int)
 	byGameType := make(map[string]int)
@@ -319,7 +317,7 @@ func (s *Service) GetOverview(ctx context.Context) (OverviewStats, error) {
 	for _, m := range data.matches {
 		totalDuration += int64(m.Duration)
 		byCondition[m.WinCondition]++
-		byGameType[matchGameType(m.ID, scoresByMatch)]++
+		byGameType[m.GameType]++
 	}
 
 	avgDuration := 0.0
@@ -464,8 +462,6 @@ func (s *Service) GetPlayerStats(ctx context.Context, playerID int64, seasonID *
 		matches = filtered
 	}
 
-	scoresByMatch := groupScores(data.scores)
-
 	result := &PlayerStats{Player: player}
 	overall := &result.Overall
 
@@ -523,7 +519,7 @@ func (s *Service) GetPlayerStats(ctx context.Context, playerID int64, seasonID *
 		}
 
 		// game type breakdown
-		gt := matchGameType(m.ID, scoresByMatch)
+		gt := m.GameType
 		gb, ok := gameTypeAgg[gt]
 		if !ok {
 			gb = &GameTypeBreakdown{GameType: gt}

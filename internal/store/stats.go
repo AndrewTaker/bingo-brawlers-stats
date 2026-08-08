@@ -19,6 +19,7 @@ type MatchStats struct {
 	SeasonNumber    int64
 	PlayedAt        time.Time
 	WinCondition    string
+	GameType        string
 	Duration        int
 }
 
@@ -39,7 +40,7 @@ func (s *Store) AllMatches(ctx context.Context) ([]MatchStats, error) {
 		m.player_two_id, p2.name, m.player_two_points,
 		m.winner_id,
 		m.season_id, se.number,
-		m.played_at, m.win_condition, m.duration
+		m.played_at, m.win_condition, m.game_type, m.duration
 	FROM match m
 	JOIN player p1 ON m.player_one_id = p1.id
 	JOIN player p2 ON m.player_two_id = p2.id
@@ -62,7 +63,7 @@ func (s *Store) AllMatches(ctx context.Context) ([]MatchStats, error) {
 			&m.PlayerTwoID, &m.PlayerTwoName, &m.PlayerTwoPoints,
 			&m.WinnerID,
 			&m.SeasonID, &m.SeasonNumber,
-			&m.PlayedAt, &m.WinCondition, &m.Duration,
+			&m.PlayedAt, &m.WinCondition, &m.GameType, &m.Duration,
 		); err != nil {
 			return nil, fmt.Errorf("store.AllMatches scan err: %w", err)
 		}

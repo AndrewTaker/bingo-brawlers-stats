@@ -55,6 +55,10 @@ func (s *Service) CreateScore(ctx context.Context, p CreateScoreParams) (int64, 
 		return 0, fmt.Errorf("service.CreateScore square: %w", err)
 	}
 
+	if err := s.ensureSquareMatchesMatch(ctx, p.MatchID, p.SquareID); err != nil {
+		return 0, err
+	}
+
 	id, err := s.store.CreateScore(ctx, store.Score{
 		MatchID:   p.MatchID,
 		PlayerID:  p.PlayerID,
@@ -121,6 +125,9 @@ func (s *Service) UpdateScore(ctx context.Context, p UpdateScoreParams) (*store.
 			}
 			return nil, fmt.Errorf("service.UpdateScore square: %w", err)
 		}
+		if err := s.ensureSquareMatchesMatch(ctx, current.MatchID, *p.SquareID); err != nil {
+			return nil, err
+		}
 	}
 	if p.Timestamp != nil && *p.Timestamp < 0 {
 		return nil, errors.New("timestamp cannot be negative")
@@ -143,6 +150,27 @@ func (s *Service) UpdateScore(ctx context.Context, p UpdateScoreParams) (*store.
 	}
 
 	return s.store.GetScore(ctx, p.ID)
+}
+
+func (s *Service) ensureSquareMatchesMatch(ctx context.Context, matchID, squareID int64) error {
+	match, err := s.store.GetMatch(ctx, matchID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return errors.New("match not found")
+		}
+		return fmt.Errorf("service.ensureSquareMatchesMatch match: %w", err)
+	}
+	square, err := s.store.GetSquare(ctx, squareID)
+	if err != nil {
+		if errors.Is(err, store.ErrNotFound) {
+			return errors.New("square not found")
+		}
+		return fmt.Errorf("service.ensureSquareMatchesMatch square: %w", err)
+	}
+	if square.GameType != match.GameType {
+		return errors.New("square game type must match the match's game type")
+	}
+	return nil
 }
 
 func (s *Service) DeleteScore(ctx context.Context, id int64) error {
