@@ -28,17 +28,27 @@ const sortedScores = computed(() =>
 
 const scoreSeries = computed(() => {
 	const m = match.value;
-	if (!m) return [] as { x: number; p1: number; p2: number }[];
-	const out: { x: number; p1: number; p2: number }[] = [{ x: 0, p1: 0, p2: 0 }];
-	let p1 = 0;
-	let p2 = 0;
-	for (const s of sortedScores.value) {
-		if (s.player.id === m.player_one.id) p1 += 1;
-		else p2 += 1;
-		out.push({ x: s.timestamp, p1, p2 });
+	if (!m) {
+		return { p1: [], p2: [] } as {
+			p1: { x: number; y: number }[];
+			p2: { x: number; y: number }[];
+		};
 	}
-	if (m.duration > 0) out.push({ x: m.duration, p1, p2 });
-	return out;
+	const p1: { x: number; y: number }[] = [{ x: 0, y: 0 }];
+	const p2: { x: number; y: number }[] = [{ x: 0, y: 0 }];
+	let c1 = 0;
+	let c2 = 0;
+	for (const s of sortedScores.value) {
+		if (s.player.id === m.player_one.id) p1.push({ x: s.timestamp, y: ++c1 });
+		else p2.push({ x: s.timestamp, y: ++c2 });
+	}
+	if (m.duration > 0) {
+		const last1 = p1[p1.length - 1]!;
+		const last2 = p2[p2.length - 1]!;
+		if (last1.x < m.duration) p1.push({ x: m.duration, y: c1 });
+		if (last2.x < m.duration) p2.push({ x: m.duration, y: c2 });
+	}
+	return { p1, p2 };
 });
 
 const chartData = computed<ChartData<'line'>>(() => {
@@ -49,23 +59,27 @@ const chartData = computed<ChartData<'line'>>(() => {
 		datasets: [
 			{
 				label: p1Name,
-				data: scoreSeries.value.map((s) => ({ x: s.x, y: s.p1 })),
+				data: scoreSeries.value.p1,
 				borderColor: palette.baseGame,
-				backgroundColor: 'rgba(102, 187, 106, 0.3)',
-				pointRadius: 3,
+				backgroundColor: palette.baseGame,
+				pointRadius: 4,
+				pointHoverRadius: 6,
+				borderWidth: 2.5,
 				tension: 0,
 				stepped: 'after',
-				fill: 'origin',
+				fill: false,
 			},
 			{
 				label: p2Name,
-				data: scoreSeries.value.map((s) => ({ x: s.x, y: s.p2 })),
+				data: scoreSeries.value.p2,
 				borderColor: palette.dlc,
-				backgroundColor: 'rgba(171, 71, 188, 0.3)',
-				pointRadius: 3,
+				backgroundColor: palette.dlc,
+				pointRadius: 4,
+				pointHoverRadius: 6,
+				borderWidth: 2.5,
 				tension: 0,
 				stepped: 'after',
-				fill: 'origin',
+				fill: false,
 			},
 		],
 	};
@@ -74,29 +88,36 @@ const chartData = computed<ChartData<'line'>>(() => {
 const chartOptions = computed<ChartOptions<'line'>>(() => ({
 	responsive: true,
 	maintainAspectRatio: false,
+	interaction: { mode: 'nearest', intersect: false },
 	scales: {
 		x: {
 			type: 'linear',
 			min: 0,
 			max: match.value?.duration ?? undefined,
 			ticks: {
+				color: '#9aa0a6',
 				callback: (value) => formatClock(Number(value)),
 			},
-			title: { display: true, text: 'Match time' },
+			title: { display: true, text: 'Match time (HH:MM:SS)', color: '#9aa0a6' },
+			grid: { color: '#2a2e37' },
 		},
 		y: {
 			beginAtZero: true,
-			ticks: { stepSize: 1 },
-			title: { display: true, text: 'Points' },
+			ticks: { color: '#9aa0a6', precision: 0, stepSize: 1 },
+			title: { display: true, text: 'Cumulative squares completed', color: '#9aa0a6' },
+			grid: { color: '#2a2e37' },
 		},
 	},
 	plugins: {
-		legend: { position: 'bottom' },
+		legend: {
+			position: 'bottom',
+			labels: { color: '#e8e8e8', font: { size: 13 } },
+		},
 		tooltip: {
 			callbacks: {
 				title: (items) => formatClock(Number(items[0]?.parsed.x ?? 0)),
 				label: (ctx) =>
-					ctx.parsed.y == null ? '' : `${ctx.dataset.label}: ${ctx.parsed.y} pts`,
+					ctx.parsed.y == null ? '' : `${ctx.dataset.label}: ${ctx.parsed.y} squares`,
 			},
 		},
 	},
@@ -149,9 +170,10 @@ onMounted(load);
 				{{ match.player_two.name }} (<Spoiler width="4ch">{{ match.player_two.points }}</Spoiler>)
 			</p>
 
-			<h2>Points over time</h2>
-			<div class="chart-wrap">
-				<Spoiler block class="chart">
+			<div class="race-card">
+				<h3>Bingo Race &mdash; Squares Completed Over Time</h3>
+				<p class="race-sub">Match {{ matchId }} &middot; cumulative squares per player</p>
+				<Spoiler block class="race-chart">
 					<Line :data="chartData" :options="chartOptions" />
 				</Spoiler>
 			</div>
@@ -179,12 +201,26 @@ onMounted(load);
 </template>
 
 <style scoped>
-.chart-wrap {
+.race-card {
+	background: #171a21;
+	border-radius: 12px;
+	padding: 20px;
+	max-width: 900px;
 	margin: 0.75rem 0;
 }
-.chart {
+.race-card h3 {
+	margin: 0 0 4px 0;
+	font-size: 20px;
+	color: #e8e8e8;
+}
+.race-sub {
+	margin: 0 0 20px 0;
+	color: #9aa0a6;
+	font-size: 13px;
+}
+.race-chart {
 	position: relative;
-	height: 240px;
+	height: 380px;
 }
 .table {
 	width: 100%;
