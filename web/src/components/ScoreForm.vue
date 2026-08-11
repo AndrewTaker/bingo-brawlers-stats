@@ -4,6 +4,7 @@ import { matchesApi } from '../api/matches';
 import { scoresApi, type CreateScorePayload } from '../api/scores';
 import { squaresApi } from '../api/squares';
 import type { Match, Player, Score, Square } from '../api/types';
+import { EMPTY_TIME_MASK, useTimeMask } from '../composables/useTimeMask';
 import Field from './Field.vue';
 import SearchSelect, { type SearchOption } from './SearchSelect.vue';
 import { formatClock, gameTypeLabel, parseClockStrict } from './stats/palette';
@@ -22,7 +23,7 @@ const squares = ref<Square[]>([]);
 const matchId = ref<number | null>(0);
 const playerId = ref<number>(0);
 const squareId = ref<number | null>(0);
-const timestampInput = ref('');
+const timestampInput = ref(EMPTY_TIME_MASK);
 
 const matchParticipants = ref<Array<{ id: number; name: string }>>([]);
 
@@ -36,7 +37,7 @@ watch(
 			matchId.value = sc.match_id;
 			playerId.value = sc.player.id;
 			squareId.value = sc.square.id;
-			timestampInput.value = sc.timestamp ? formatClock(sc.timestamp) : '';
+			timestampInput.value = sc.timestamp ? formatClock(sc.timestamp) : EMPTY_TIME_MASK;
 		}
 	},
 	{ immediate: true },
@@ -126,6 +127,8 @@ const squareOptions = computed<SearchOption[]>(() =>
 		})),
 );
 
+const { onTimeInput } = useTimeMask(timestampInput);
+
 async function save(): Promise<boolean> {
 	error.value = null;
 
@@ -142,7 +145,7 @@ async function save(): Promise<boolean> {
 		return false;
 	}
 
-	const timestamp = timestampInput.value.trim() ? parseClockStrict(timestampInput.value) : 0;
+	const timestamp = parseClockStrict(timestampInput.value);
 	if (timestamp === null) {
 		error.value = 'Timestamp must be HH:MM:SS (e.g. 01:02:54)';
 		return false;
@@ -179,7 +182,7 @@ async function submitAndContinue() {
 	if (!(await save())) return;
 	playerId.value = 0;
 	squareId.value = 0;
-	timestampInput.value = '';
+	timestampInput.value = EMPTY_TIME_MASK;
 	emit('saved-continue');
 }
 </script>
@@ -200,7 +203,7 @@ async function submitAndContinue() {
 			<SearchSelect v-model="squareId" :options="squareOptions" placeholder="Search square..." :disabled="loading" />
 		</Field>
 		<Field label="Timestamp (HH:MM:SS since match start)" required>
-			<input v-model="timestampInput" type="text" placeholder="01:02:54" pattern="\d{2}:\d{2}:\d{2}" maxlength="8" inputmode="numeric" required :disabled="loading" />
+			<input :value="timestampInput" type="text" placeholder="__:__:__" inputmode="numeric" :disabled="loading" @input="onTimeInput" />
 		</Field>
 		<p v-if="error" style="color: red;">{{ error }}</p>
 		<div>

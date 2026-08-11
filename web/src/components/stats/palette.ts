@@ -50,6 +50,13 @@ export function formatDuration(seconds: number): string {
 	return `${formatNumber(s)}s`;
 }
 
+export const EMPTY_TIME_MASK = '__:__:__';
+
+export function formatTimeMask(digits: string): string {
+	const d = digits.replace(/\D/g, '').slice(0, 6).padEnd(6, '_');
+	return `${d.slice(0, 2)}:${d.slice(2, 4)}:${d.slice(4, 6)}`;
+}
+
 // formatClock renders seconds as HH:MM:SS (e.g. 3774 -> "01:02:54").
 export function formatClock(seconds: number): string {
 	const s = Math.max(0, Math.floor(seconds));

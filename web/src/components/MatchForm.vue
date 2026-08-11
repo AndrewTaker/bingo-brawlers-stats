@@ -4,6 +4,7 @@ import { matchesApi, type CreateMatchPayload } from '../api/matches';
 import { playersApi } from '../api/players';
 import { seasonsApi } from '../api/seasons';
 import type { Match, Player, Season } from '../api/types';
+import { EMPTY_TIME_MASK, useTimeMask } from '../composables/useTimeMask';
 import Field from './Field.vue';
 import SearchSelect from './SearchSelect.vue';
 import { formatClock, parseClockStrict } from './stats/palette';
@@ -24,8 +25,10 @@ const playerTwoId = ref<number | null>(0);
 const winnerId = ref<number>(0);
 const winCondition = ref<'line' | 'majority'>('line');
 const gameType = ref<'base_game' | 'dlc'>('base_game');
-const durationInput = ref('');
+const durationInput = ref(EMPTY_TIME_MASK);
 const playedAt = ref('');
+
+const { onTimeInput } = useTimeMask(durationInput);
 
 const error = ref<string | null>(null);
 const loading = ref(false);
@@ -40,7 +43,7 @@ watch(
 			winnerId.value = m.winner?.id ?? 0;
 			winCondition.value = m.win_condition;
 			gameType.value = m.game_type;
-			durationInput.value = m.duration ? formatClock(m.duration) : '';
+			durationInput.value = m.duration ? formatClock(m.duration) : EMPTY_TIME_MASK;
 			playedAt.value = m.played_at;
 		}
 	},
@@ -101,7 +104,7 @@ async function submit() {
 		return;
 	}
 
-	const duration = durationInput.value.trim() ? parseClockStrict(durationInput.value) : 0;
+	const duration = durationInput.value === EMPTY_TIME_MASK ? 0 : parseClockStrict(durationInput.value);
 	if (duration === null) {
 		error.value = 'Duration must be HH:MM:SS (e.g. 01:02:54)';
 		return;
@@ -169,7 +172,7 @@ async function submit() {
 			</select>
 		</Field>
 		<Field label="Duration (HH:MM:SS)">
-			<input v-model="durationInput" type="text" placeholder="01:02:54" pattern="\d{2}:\d{2}:\d{2}" maxlength="8" inputmode="numeric" :disabled="loading" />
+			<input :value="durationInput" type="text" placeholder="__:__:__" inputmode="numeric" :disabled="loading" @input="onTimeInput" />
 		</Field>
 		<Field label="Played At (YYYY-MM-DD)">
 			<input v-model="playedAt" type="date" :disabled="loading" />
