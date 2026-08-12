@@ -14,6 +14,12 @@ import {
 	palette,
 } from '../components/stats/palette';
 
+interface RacePoint {
+	x: number;
+	y: number;
+	square?: string;
+}
+
 const route = useRoute();
 const matchId = Number(route.params.id);
 
@@ -30,17 +36,17 @@ const scoreSeries = computed(() => {
 	const m = match.value;
 	if (!m) {
 		return { p1: [], p2: [] } as {
-			p1: { x: number; y: number }[];
-			p2: { x: number; y: number }[];
+			p1: RacePoint[];
+			p2: RacePoint[];
 		};
 	}
-	const p1: { x: number; y: number }[] = [{ x: 0, y: 0 }];
-	const p2: { x: number; y: number }[] = [{ x: 0, y: 0 }];
+	const p1: RacePoint[] = [{ x: 0, y: 0 }];
+	const p2: RacePoint[] = [{ x: 0, y: 0 }];
 	let c1 = 0;
 	let c2 = 0;
 	for (const s of sortedScores.value) {
-		if (s.player.id === m.player_one.id) p1.push({ x: s.timestamp, y: ++c1 });
-		else p2.push({ x: s.timestamp, y: ++c2 });
+		if (s.player.id === m.player_one.id) p1.push({ x: s.timestamp, y: ++c1, square: s.square.name });
+		else p2.push({ x: s.timestamp, y: ++c2, square: s.square.name });
 	}
 	if (m.duration > 0) {
 		const last1 = p1[p1.length - 1]!;
@@ -116,8 +122,13 @@ const chartOptions = computed<ChartOptions<'line'>>(() => ({
 		tooltip: {
 			callbacks: {
 				title: (items) => formatClock(Number(items[0]?.parsed.x ?? 0)),
-				label: (ctx) =>
-					ctx.parsed.y == null ? '' : `${ctx.dataset.label}: ${ctx.parsed.y} squares`,
+				label: (ctx) => {
+					if (ctx.parsed.y == null) return '';
+					const lines = [`${ctx.dataset.label}: ${ctx.parsed.y} squares`];
+					const square = (ctx.raw as { square?: string })?.square;
+					if (square) lines.push(square);
+					return lines;
+				},
 			},
 		},
 	},

@@ -22,10 +22,10 @@ function logout() {
 <template>
   <div id="layout">
     <nav>
+      <RouterLink to="/matches">Matches</RouterLink> |
       <RouterLink to="/players">Players</RouterLink> |
       <RouterLink to="/seasons">Seasons</RouterLink> |
       <RouterLink to="/squares">Squares</RouterLink> |
-      <RouterLink to="/matches">Matches</RouterLink> |
       <RouterLink to="/scores">Scores</RouterLink> |
       <RouterLink to="/stats">Stats</RouterLink>
       <template v-if="currentUser?.is_superuser">

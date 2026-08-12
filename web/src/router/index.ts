@@ -14,7 +14,7 @@ import { isAuthed, isSuperuser } from '../auth';
 const routes = [
 	{
 		path: '/',
-		redirect: '/players',
+		redirect: '/matches',
 	},
 	{
 		path: '/players',
