@@ -10,6 +10,11 @@
         <p class="links-header">Official Channels</p>
         <ul>
           <li>
+            <a href="https://bingobrawlers.com" target="_blank" rel="noopener noreferrer">
+              Official Website
+            </a>
+          </li>
+          <li>
             <a href="https://www.twitch.tv/captain_domo" target="_blank" rel="noopener noreferrer">
               Twitch Channel
             </a>
