@@ -3,6 +3,7 @@ import { watch } from 'vue';
 import { RouterLink, RouterView, useRouter } from 'vue-router';
 import { spoilersOn, toggleSpoilers } from './spoilers';
 import { currentUser, authRequired, clearAuth } from './auth';
+import  Footer  from './components/Footer.vue'
 
 const router = useRouter();
 
@@ -45,6 +46,10 @@ function logout() {
       <!-- The component matching the current route renders here -->
       <RouterView />
     </main>
+
+    <Footer />
+
+
   </div>
 </template>
 
